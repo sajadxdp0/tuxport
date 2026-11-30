@@ -234,11 +234,19 @@ fn futex_wake_op(
         4 => Some(old ^ oparg),
         _ => None,
     };
-    let old = word
-        .try_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
-            apply(v as i32).map(|n| n as u32)
-        })
-        .map_err(|_| Errno::ENOSYS)? as i32;
+    let mut old = word.load(Ordering::SeqCst);
+    let old = loop {
+        let new = apply(old as i32).ok_or(Errno::ENOSYS)? as u32;
+        match word.compare_exchange_weak(
+            old,
+            new,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            Ok(_) => break old as i32,
+            Err(actual) => old = actual,
+        }
+    };
     // FUTEX_OP_CMP_EQ, NE, LT, LE, GT, GE
     let matched = match cmp {
         0 => old == cmparg,
