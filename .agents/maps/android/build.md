@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-15 (split out of the android/native full mapping of 2026-11-10; the boundary was checked against the source at the split)
 >
-> Maintained: 2026-11-19 (targeted verification only since the full mapping; latest change: the Zig build passes the lib's LIB_VERSION as -Dversion-string; release signing and version facts refreshed)
+> Maintained: 2026-11-30 (release version advanced to 0.0.4; signer continuity checked against v0.0.3)
 
 ## Responsibilities
 
@@ -103,11 +103,11 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   `GradleDependency`, `AndroidGradlePluginVersion`, `OldTargetApi`, `ExpiringTargetSdkVersion` and
   `OutdatedLibrary`, which follow data outside the repository and are informational.
 - Release: signed with the release keystore when `android/local.properties` (gitignored)
-  carries the `signing.*` entries, else the debug key, so versionCode 10 and versionName 0.0.3.
-  R8 uses the optimized Android defaults and shrinks unused resources. `app/proguard-rules.pro`
-  keeps app JNI declarations and the public void `VtSession.on*` callbacks looked up by the native
-  pump; callbacks outside that pattern need a matching keep rule. The release mapping is under
-  `app/build/outputs/mapping/release/`.
+  carries the `signing.*` entries, else the debug key. VersionCode 11 and versionName 0.0.4;
+  the configured signer matches v0.0.3. R8 uses the optimized Android defaults and shrinks unused
+  resources. `app/proguard-rules.pro` keeps app JNI declarations and the public void
+  `VtSession.on*` callbacks looked up by the native pump; callbacks outside that pattern need a
+  matching keep rule. The release mapping is under `app/build/outputs/mapping/release/`.
 
 ### Notices
 
@@ -235,4 +235,4 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
 
 ## Open questions
 
-- Is the release variant meant to ship as configured?
+None.

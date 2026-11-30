@@ -66,6 +66,7 @@
 
         <activity
                 android:name=".SettingsActivity"
+                android:theme="@style/Theme.Tuxport"
                 android:label="@string/settings"
                 android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
                 android:exported="false"
@@ -73,6 +74,7 @@
 
         <activity
                 android:name=".LicensesActivity"
+                android:theme="@style/Theme.Tuxport"
                 android:label="@string/settings_licenses"
                 android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
                 android:exported="false"
@@ -80,6 +82,7 @@
 
         <activity
                 android:name=".LicenseActivity"
+                android:theme="@style/Theme.Tuxport"
                 android:label="@string/settings_licenses"
                 android:exported="false"
                 />

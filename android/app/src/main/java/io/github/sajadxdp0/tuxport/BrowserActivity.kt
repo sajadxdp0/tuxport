@@ -455,7 +455,7 @@ class BrowserActivity : AppCompatActivity() {
         error.visibility = View.GONE
         container.visibility = View.VISIBLE
         closeFind()
-        updateChrome()
+        updateChrome(forceAddress = true)
     }
 
     private fun recreateWebView(tab: Tab) {
@@ -466,9 +466,9 @@ class BrowserActivity : AppCompatActivity() {
 
     private fun currentTab(): Tab? = tabs.getOrNull(current)
 
-    private fun updateChrome() {
+    private fun updateChrome(forceAddress: Boolean = false) {
         val tab = currentTab() ?: return
-        if (!address.hasFocus()) address.setText(if (tab.url == BrowserStartPage.URL || tab.url == "about:blank") "" else tab.url)
+        if (forceAddress || !address.hasFocus()) address.setText(if (tab.url == BrowserStartPage.URL || tab.url == "about:blank") "" else tab.url)
         val secure = tab.url.startsWith("https://") && tab.url != BrowserStartPage.URL
         val icon = when {
             tab.url == BrowserStartPage.URL -> R.drawable.ic_tuxport_prompt
