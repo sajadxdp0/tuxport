@@ -4,8 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.os.Bundle
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import kotlin.concurrent.thread
 
@@ -15,8 +13,8 @@ internal class TerminalLinks(
     private val showToast: (String, Boolean) -> Unit,
 ) {
     /**
-     * Opens web pages with Custom Tabs, other schemes as browsable intents, and guest files
-     * through the Files app's provider ([openFile]).
+     * Opens web pages in Tuxport's tabbed browser, other schemes as browsable intents, and guest
+     * files through the Files app's provider ([openFile]).
      */
     fun open(uri: String) {
         val link = uri.toUri()
@@ -31,14 +29,8 @@ internal class TerminalLinks(
         }
     }
 
-    /** Reports whether Android accepted the browser intent, for the guest launcher's reply. */
-    fun openBrowser(url: String): Boolean {
-        val tab = CustomTabsIntent.Builder().build()
-        return startViewer(
-            tab.intent.setData(url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE),
-            tab.startAnimationBundle,
-        )
-    }
+    /** Opens a web URL in Tuxport's tabbed browser and reports whether Android accepted it. */
+    fun openBrowser(url: String): Boolean = startViewer(BrowserActivity.intent(activity, url))
 
     /**
      * A guest file from a program's `file:` link, opened as the Files app opens one, read-only;
@@ -62,10 +54,10 @@ internal class TerminalLinks(
         }
     }
 
-    private fun startViewer(intent: Intent, options: Bundle? = null): Boolean {
+    private fun startViewer(intent: Intent): Boolean {
         if (Privacy.locked(activity)) return false
         return try {
-            activity.startActivity(intent, options)
+            activity.startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) {
             showToast(activity.getString(R.string.link_no_app), false)

@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-14 (full mapping: 5 research concerns; 18 claims checked by 3 independent verifiers — 15 confirmed and 3 partial, corrected below)
 >
-> Maintained: 2026-11-17 (targeted verification only since the full mapping; latest change: stronger contrast between selected and ordinary terminal controls)
+> Maintained: 2026-11-25 (targeted verification only since the full mapping; latest change: shared vector actions, 48 dp navigation/banner targets and current-tab semantics)
 
 ## Responsibilities
 
@@ -52,19 +52,23 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   and opens system app details from Settings.
 - `TerminalLinks` — activity-scoped link routing through `open`, the guest-file lookup thread and
   `startViewer`; keeps the activity and its toast callback, with no service or session state.
-- `SearchBarView` — the search bar, a row as tall as the tab bar: the text to find (an `EditText`
-  without suggestions, its IME action Search), the count ("selected/total"), `↑`, `↓` and `×`; it
-  shows the count it is given (`setCount`) and sends text changes, steps and closing to a
-  `Target` (`search`, `step`, `close`).
+- `SearchBarView` — the search bar, a row as tall as the 48 dp tab bar: the text to find (an
+  `EditText` without suggestions, its IME action Search), the count ("selected/total"), vector
+  previous/next and Close actions; it shows the count it is given (`setCount`) and sends text
+  changes, steps and closing to a `Target` (`search`, `step`, `close`).
 - `Ui.kt` — what the screens and views share (`VtView` too): `LINE_DP` and `line()` (how thick
   the indicators and the progress line are: 1 dp, at least a pixel), `dp`, `themeColor`
-  (white when the theme lacks the colour), `themeDrawable` and `touchFeedback` (the theme's
-  `selectableItemBackground`); `showPrivate` registers dialog security with android/privacy before showing it.
+  (white when the theme lacks the colour), `themeDrawable`, `touchFeedback` and
+  `terminalIconButton` (24 dp vector action, themed tint, tooltip/description, ripple and
+  `KEYBOARD_TAP` haptic); `showPrivate` registers dialog security with android/privacy before showing it.
   `terminalControlColor` separates states on black: ordinary labels blend on-surface-variant
   with 40% black, selected labels and indicators blend primary with 25% white. Tab controls
   and extra keys share it; progress/status marks keep their own theme colours.
   `monospaceMessage` substitutes a styled value into a localized `^1` template with TextUtils,
   leaving the explanation in the dialog's normal font.
+- Brand assets: `ic_tuxport_prompt` is the canonical 24 dp white prompt; `ic_launcher_mark` places
+  it at the README/website coordinates for adaptive/themed icons, while notifications and Files
+  roots use it unmasked. Action icons stay separate and are tinted at runtime.
 
 ## Public entry points
 
@@ -98,16 +102,20 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   scales with a display size
   change; a pixel size an earlier version kept as `font_size` is converted at the current density
   and removed), applies the saved Keep screen on choice (off by default), builds `TerminalLayout`
-  (the status line says "Starting…", insets and IME animation are wired there), installs its root
-  edge-to-edge and updates the permission banners without opening system dialogs. `onStart` applies the wide-cell
-  and tab-list visibility settings through `onSettingsChanged`, starts and binds the service; `onServiceConnected` registers the listener and replays
-  the start's result or progress and pending notices; `onStop` unregisters and unbinds.
+  (insets and IME animation are wired there), installs its root edge-to-edge and updates the
+  permission banners without opening system dialogs. Startup/restart progress uses a branded
+  status panel with the canonical prompt, indeterminate indicator and live message. Failure adds
+  selectable technical detail plus direct Try again and Settings actions, both privacy-gated.
+  `onStart` applies the wide-cell and tab-list visibility settings through `onSettingsChanged`,
+  starts and binds the service; `onServiceConnected` registers the listener and replays the
+  start's result or progress and pending notices; `onStop` unregisters and unbinds.
 - When the kernel is ready the tab shown is, in order: one a notification asked for (`EXTRA_TAB`,
   from `onCreate` or `onNewIntent`; a tab closed meanwhile is skipped), the activity's own current
   tab, the service's `current` (the tab the last activity showed, for a new one: recreated, or
   opened again after Back finished the last on Android 11), the service's `focus` (the restored
   current tab), each if it still exists, else the last tab; with no
-  sessions a new one opens. A failed start hides the terminal and shows "Cannot start: …";
+  sessions a new one opens. A failed start hides the terminal and shows a branded error panel with
+  retry/settings recovery and the technical reason;
   `onRestarting` detaches and shows "Restarting…". `onServiceConnected` calls `onMachineReady` on
   every bind (each `onStart`) when the kernel runs or failed to start (while it starts, the
   progress, and `onMachineReady` later from the service), so coming back to the activity (from
@@ -134,7 +142,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   and are consumed, including over the keys. The whole content column is hidden
   from accessibility while the list is open, and restored when it closes.
 
-- The list’s close buttons, `×` and the menu's "Close other tabs" and "Close all tabs" close at once when none of the tabs
+- The list's vector Close buttons and the menu's "Close other tabs" and "Close all tabs" close at once when none of the tabs
   they close is busy (its shell has ended, has not started, as in a restored tab never shown, or
   waits at its prompt as the prompt marks tell, `VtSession.busy`, android/vt's Shell integration),
   else after a confirmation dialog ("Close this tab?" for one tab, else "Close N tabs?", counting
@@ -162,12 +170,11 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
 
 ### Permission banners
 
-- The notification and battery banners share a 32 dp row design below the top bar, including
-  during search. Each localized 14 dp message is start-aligned with
-  10 dp horizontal padding and fallback line spacing disabled. It ellipsizes in narrow windows
-  and fills the clickable space before a separate 32 dp close button.
-  Both buttons use background touch feedback with tint cleared over the container's surface colour,
-  muted text and tap haptics. The close button has a localized accessibility description.
+- The notification and battery banners share a 48 dp row design below the top bar, including
+  during search. Each localized 14 dp message is start-aligned with 10 dp horizontal padding and
+  fallback line spacing disabled. It ellipsizes in narrow windows and fills the clickable space
+  before a separate 48 dp vector Close button. Both controls use themed touch feedback and tap
+  haptics; the Close button has a localized accessibility description.
 - The notification banner appears while notifications are disabled. Closing it persists `dismissed_notification_prompt` in MainActivity preferences;
   recreating or relaunching the activity does not show it again. Closing does not request
   permission or alter authorization history. The tab list hides both buttons from accessibility
@@ -237,7 +244,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
 ### Finding text
 
 - "Find" (⋮) or Ctrl+Shift+F, with a current tab, puts the search bar in the tab bar's place
-  (the tab bar is gone, the place keeps its 32 dp, so the terminal keeps its rows) and brings the
+  (the tab bar is gone, the place keeps its 48 dp, so the terminal keeps its rows) and brings the
   keyboard up on its text, which is kept from the last search and selected, so typing replaces it;
   that text is searched for again at once. Every change of the text searches anew in the tab shown
   (`VtView.search`; query, steps and scroll-bar marks are android/vtview's Search, frame progress
@@ -246,7 +253,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   above (towards older output; the first step selects the newest), `↓` or Shift+Enter the one
   below, going round at either end (`VtView.searchStep`). The count reads "selected/total" as the
   view reports it (`Host.onSearchCount`), the selected one counted from the newest, 0 before a step; text that is not found reads "0/0".
-- `×`, Esc in the text, or Back (after Back has hidden the keyboard) closes the bar: the search
+- Close, Esc in the text, or Back (after Back has hidden the keyboard) closes the bar: the search
   ends and its marks go (`VtView.endSearch`), the tab bar comes back, the terminal takes the focus
   and the viewport stays where the search left it. Showing a tab (another one, Ctrl+Tab or a volume
   key while searching, or the same one again when the activity comes back, see Binding and choosing a tab) or
@@ -254,7 +261,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
 - Tapping the terminal (or pressing a mouse on it) while the bar is open gives the keyboard back to
   the terminal and leaves the bar and its marks; the extra keys always go to the terminal, the
   bar's text focused or not.
-- The search bar's `↑`, `↓` and `×` click listeners request the same `KEYBOARD_TAP` feedback
+- The search bar's vector previous/next/Close controls request the same `KEYBOARD_TAP` feedback
   as the tab bar and extra keys; Enter, Escape and the IME's Search action bypass those listeners.
 
 ### Insets and the IME
@@ -270,13 +277,14 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
 
 - `onOpenUrl` receives a validated guest web URL from the service's kernel-wide browser bridge.
   With window focus it calls `TerminalLinks.openBrowser`; otherwise it returns false. Its Boolean
-  acknowledges Android accepting the intent; the guest receives a failure when it is refused.
+  acknowledges Android accepting the explicit in-app browser intent; the guest receives a failure
+  when it is refused.
 - The view reports a link to open (`Host.onLink`: a tap or Ctrl+click on one, or the menu's Open
   link; which links count and which schemes open are android/vtview's). The activity delegates to
-  `TerminalLinks.open`, which opens HTTP and HTTPS links with AndroidX Custom Tabs, without binding
-  a browser package or session, and other
-  non-file schemes (such as mail) with plain `ACTION_VIEW`; both carry `CATEGORY_BROWSABLE`.
-  `startViewer` passes the Custom Tabs launch options and returns false with a toast if no app handles the link.
+  `TerminalLinks.open`, which opens HTTP and HTTPS links in `BrowserActivity` (android/browser),
+  without binding a browser package, and other non-file schemes (such as mail) with plain
+  `ACTION_VIEW`; both carry `CATEGORY_BROWSABLE`. `startViewer` returns false with a toast if no app
+  handles the link.
   A `file:` link (`ls --hyperlink`) is looked up off
   the main thread through the Files app's provider (`Documents.fileLink`) and opened as its
   document, typed by it and with read access granted: a directory in the Files app, a file in the
@@ -335,7 +343,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   swallowed; a volume key's repeats are taken only while it is the remembered key, so a press
   left to the system keeps its repeats and release there and the volume changes as usual.
 - Android honours at most 200 dp of back-gesture exclusion on each edge of a window; the tab
-  bar's 32 dp, the scrolling extra keys' 32 or 64 dp and a selection handle at the edge leave room
+  bar's 48 dp, the scrolling extra keys' 32 or 64 dp and a selection handle at the edge leave room
   under it.
 - `MainActivity` is a `FragmentActivity` on a Material theme: Material dialogs and AppCompat's
   `PopupMenu` take the theme, but the views it builds or inflates from XML are the framework's (no

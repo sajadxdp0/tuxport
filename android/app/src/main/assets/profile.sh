@@ -1,7 +1,7 @@
 # Written by Tuxport into new systems, and replaced by Tuxport's later versions of it whenever it
 # still names Tuxport as its author: a copy that no longer does is treated as yours and kept as it is.
 #
-# Shows the motd, sets the terminal and language, and gives bash, busybox ash and zsh a coloured
+# Shows the app's mark and the motd, sets the terminal and language, and gives bash, busybox ash and zsh a coloured
 # prompt with shell integration: OSC 133 marks telling Tuxport's terminal where each prompt, the
 # command typed at it and the command's output are. With them a tab waiting at its prompt closes
 # without asking, Ctrl+Shift+Up and Down scroll to the previous and the next prompt, a long press

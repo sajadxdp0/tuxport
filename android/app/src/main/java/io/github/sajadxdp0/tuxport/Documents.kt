@@ -92,7 +92,7 @@ class Documents : DocumentsProvider() {
             val flags = Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH or
                 Root.FLAG_SUPPORTS_CREATE
             add(Root.COLUMN_FLAGS, flags)
-            add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+            add(Root.COLUMN_ICON, R.drawable.ic_tuxport_prompt)
             add(Root.COLUMN_AVAILABLE_BYTES, free)
         }
         result.newRow().apply {
@@ -101,7 +101,7 @@ class Documents : DocumentsProvider() {
             add(Root.COLUMN_TITLE, context.getString(R.string.app_name))
             add(Root.COLUMN_SUMMARY, context.getString(R.string.documents_system, distro))
             add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH)
-            add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
+            add(Root.COLUMN_ICON, R.drawable.ic_tuxport_prompt)
             add(Root.COLUMN_AVAILABLE_BYTES, free)
         }
         result.setNotificationUri(context.contentResolver, DocumentsContract.buildRootsUri(authority(context)))

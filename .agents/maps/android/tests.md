@@ -59,9 +59,14 @@ debug variant, manifest and network-security configuration belong to `android/bu
 - `PrivacyTest` covers default-off/mutually exclusive file access, cold and recreated locked pages, pause-only visibility versus stop-and-return locking, secure dialog flags, non-exported action targets, service/broadcast/activity routing and locked-report clipboard denial without an authentication bypass. `MachineTest.documentsShowTheHomeDirectory` also checks every provider denial with privacy on and a stale true file-access preference.
 - `BrowserTest` imports separate temporary stores and checks custom launcher preservation,
   launching without a TTY or stdio, root and `su` users, endpoint replacement with a surviving
-  shell, authentication and URL validation, refusal/timeout, queued UI cancellation, and Custom Tab intents.
-  Its `network=true` test installs tmux/screen and checks reattach on another console and nesting.
-  It does not perform a real OAuth login.
+  shell, authentication and URL validation, refusal/timeout, queued UI cancellation, and explicit
+  in-app browser intents. Its `network=true` test installs tmux/screen and checks reattach on
+  another console and nesting. It does not perform a real OAuth login.
+- `BrowserInputTest` checks omnibox address/search parsing and host display without network access.
+  `BrowserActivityTest` checks 48 dp controls, sandboxed WebView settings, new-intent tab creation
+  and tab metadata restoration across recreation.
+- `StartupStateTest` builds the terminal layout without a guest and checks branded loading/error
+  visibility, live technical detail, 48 dp recovery actions, callback delivery and terminal restore.
 - `RunPolicyTest` uses a separate preference file for legacy migration and remembered toggle
   targets, and checks idle expiry, activity, failed samples and delayed delivery with a fake clock.
   `MachineTest.guestCpuTimeTracksRunningAndExitedThreads` checks both tiers, exited and pooled

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="26 25 56 56">
   <!-- Tuxport: the terminal prompt as solid geometry, white on the Neon Terminal base.
-       Mirrored from the Android launcher foreground and maintained directly as SVG. -->
+       Mirrored from Android's canonical prompt mark and maintained directly as SVG. -->
   <defs>
     <clipPath id="tile" clipPathUnits="userSpaceOnUse">
       <rect x="26" y="25" width="56" height="56" rx="12"/>

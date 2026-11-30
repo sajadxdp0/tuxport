@@ -5,25 +5,22 @@ import android.content.Context
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.annotation.StringRes
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 
 /**
  * The search bar, in the tab bar's place and of its height while a search is open, so the terminal
  * keeps its rows: the text to find, how many matches there are ("3/17": the selected one counted
- * from the newest, 0 before one is selected), `↑` and `↓` to the match above (older output) and
- * below, going round, and `×` to close. Enter (the keyboard's search key) goes up, as Ghostty's
- * Enter does, Shift+Enter down, and Esc closes.
+ * from the newest, 0 before one is selected), vector previous/next actions for the match above
+ * (older output) and below, going round, and vector Close. Enter (the keyboard's search key) goes
+ * up, as Ghostty's Enter does, Shift+Enter down, and Esc closes.
  *
  * It shows the count it is given ([setCount]) and passes the rest to a [Target]: the search itself
  * is the terminal's ([VtView.search]), which the activity connects it to. The android/terminal map.
@@ -36,15 +33,15 @@ internal class SearchBarView(context: Context, private val target: Target) : Lin
         /** The text to find changed; empty finds nothing. */
         fun search(needle: String)
 
-        /** `↑` or Enter: the match above ([older]); `↓` or Shift+Enter: the one below. */
+        /** Previous or Enter: the match above ([older]); next or Shift+Enter: the one below. */
         fun step(older: Boolean)
 
-        /** `×` or Esc. */
+        /** Close or Esc. */
         fun close()
     }
 
-    // On black like the tab bar it stands in for, in the theme's colours
-    private val mutedColor = themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
+    // On black like the tab bar it stands in for, using the same terminal control palette.
+    private val mutedColor = terminalControlColor(selected = false)
     private val textColor = themeColor(com.google.android.material.R.attr.colorOnSurface)
 
     /** The text to find: one line, without suggestions (commands and paths, not words). */
@@ -87,9 +84,15 @@ internal class SearchBarView(context: Context, private val target: Target) : Lin
         setBackgroundColor(TERMINAL_BG)
         addView(field, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         addView(count, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        addView(button("↑", R.string.find_previous) { target.step(older = true) }, item())
-        addView(button("↓", R.string.find_next) { target.step(older = false) }, item())
-        addView(button("×", R.string.find_close) { target.close() }, item())
+        addView(context.terminalIconButton(
+            R.drawable.ic_chevron_up, R.string.find_previous, mutedColor,
+        ) { target.step(older = true) }, item())
+        addView(context.terminalIconButton(
+            R.drawable.ic_chevron_down, R.string.find_next, mutedColor,
+        ) { target.step(older = false) }, item())
+        addView(context.terminalIconButton(
+            R.drawable.ic_close, R.string.find_close, mutedColor,
+        ) { target.close() }, item())
     }
 
     /** As tall as the tab bar ([TabBarView.BAR_DP]), whatever the parent offers. */
@@ -130,20 +133,6 @@ internal class SearchBarView(context: Context, private val target: Target) : Lin
             else -> return false
         }
         return true
-    }
-
-    /** A button as the tab bar's: a square as tall as the bar with its label centred. */
-    private fun button(label: String, @StringRes description: Int, onClick: (View) -> Unit) = TextView(context).apply {
-        text = label
-        contentDescription = context.getString(description)
-        setTextColor(mutedColor)
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, TabBarView.BAR_LABEL_DP)
-        gravity = Gravity.CENTER
-        background = touchFeedback()
-        setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onClick(it)
-        }
     }
 
     private fun item() = LayoutParams(dp(TabBarView.BAR_DP), ViewGroup.LayoutParams.MATCH_PARENT)

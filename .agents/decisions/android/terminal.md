@@ -58,12 +58,12 @@
 
 ## Active (full detail)
 
-### D31: Tapped links open in other apps, `file:` links as the provider's documents
-- **What**: Without mouse tracking a tap opens an OSC 8 link or detected HTTP(S) URL, and long press offers Open link; supported schemes remain http, https, mailto and file, while TerminalLinks opens HTTP(S) through unpinned Custom Tabs and shared startViewer handling, preserving browsable categorization, missing-handler feedback, guest-file routing and other supported protocols; guest bridge requests require MainActivity focus and return launch acceptance.
-- **Why**: Terminal links and guest browser requests should share the project-link browsing experience with a meaningful launch result.
-- **Tradeoffs**: Installed handlers choose Custom Tabs, browsers or associated apps, background guest requests fail immediately, and acceptance does not prove page load or OAuth completion.
+### D31: Tapped links open in the in-app browser, `file:` links as the provider's documents
+- **What**: Without mouse tracking a tap opens an OSC 8 link or detected HTTP(S) URL, and long press offers Open link; supported schemes remain http, https, mailto and file, while TerminalLinks opens HTTP(S) in the private `BrowserActivity` and shared startViewer handling preserves browsable categorization, missing-handler feedback, guest-file routing and other supported protocols; guest bridge requests require MainActivity focus and return launch acceptance.
+- **Why**: Terminal links and guest browser requests should share a tabbed, branded browsing experience with meaningful navigation and launch results.
+- **Tradeoffs**: Installed handlers still choose external non-web schemes and the optional default-browser handoff; acceptance does not prove page load or OAuth completion, and WebView compatibility differs from dedicated browsers.
 - **Watch out**: Verify device navigation, App Links, alternate handlers, missing handlers and complete OAuth callbacks; guest files still require the provider access gate.
-- **Source**: 1cc504b; d8dfedb2, 8e211142; d053be24; 39e55b4b
+- **Source**: 1cc504b; d8dfedb2, 8e211142; d053be24; 39e55b4b; android/browser implementation in this change
 
 ### D15: A SYM page swaps the scrolling keys for ASCII symbols
 - **What**: SYM toggles the symbol page with $, *, & and ; replacing duplicate /, -, | and ~ keys, retaining brackets and a fixed % in two-row mode but placing scrolling % after & and before the bracket pairs in single-row mode.
@@ -107,12 +107,12 @@
 - **Watch out**: Grid references from the API are valid only until the terminal changes, so vt.c must take fresh ones per call; under the Kitty protocol a program that exits without popping its flags leaves the shell receiving CSI u keys, Ctrl-C included.
 - **Source**: ee830a0; 62f6092 (mouse tracking and double taps replaced by D25); f77b591 (handles at the edges, D34); ddbfb9b, 48982fe (lines, rectangles and the gesture, D40)
 
-### D18: The tab bar is one 32 dp row of numbered tabs
-- **What**: The 32 dp numbered bar retains busy-tab close confirmation, current-directory new tabs and the existing Find/Clear/Reset/Settings and close-other/all actions, shows the following tab after closing the current one (or the preceding last tab), adds a default-visible optional ⧉ list control, and delegates title tooltips to android/tabbar D3 while D63 describes the list overlay.
-- **Why**: Numbered tabs provide quick switching while a title list and anchored tooltips make sessions easier to identify.
-- **Tradeoffs**: Tabs cannot be renamed or swiped, controls remain 32 dp, long titles need the list or a tooltip, and shells without prompt marks still count as busy.
-- **Watch out**: Preserve close policy and input focus; compact targets, large numbers, OEM fonts and tooltip behavior across IME/privacy transitions need device checks.
-- **Source**: a8bdaa2, 1eac62e, 7c35183; 6c5f921 (closing at the prompt and new tabs' directory); ddbfb9b, 600700b (Find, Clear screen and Reset terminal in ⋮); 34348eda; 655d37ec; 39e55b4b
+### D18: The tab bar is one 48 dp row of numbered tabs
+- **What**: The 48 dp numbered bar retains busy-tab close confirmation, current-directory new tabs and the existing Find/Clear/Reset text size/Reset terminal/Settings and close-other/all actions, shows the following tab after closing the current one (or the preceding last tab), adds a default-visible optional vector tab-list control, publishes current-tab semantics and delegates title tooltips to android/tabbar D3 while D63 describes the list overlay.
+- **Why**: Numbered tabs provide quick switching while a title list and anchored tooltips make sessions easier to identify; 48 dp targets and vector actions reduce mistaps and font-dependent rendering.
+- **Tradeoffs**: Tabs cannot be renamed or swiped, long titles need the list or a tooltip, shells without prompt marks still count as busy, and the taller chrome costs terminal rows.
+- **Watch out**: Preserve close policy and input focus; large numbers, OEM fonts, tooltips, TalkBack and the reduced tab-row width across IME/privacy transitions need device checks.
+- **Source**: a8bdaa2, 1eac62e, 7c35183; 6c5f921; ddbfb9b, 600700b; 34348eda; 655d37ec; 39e55b4b; 48 dp vector-control refinement in this change
 
 ### D25: Mice select as on a desktop; mouse-tracking programs get drags, hover and real clicks
 - **What**: Under mouse tracking without Shift, a long press selects the word and becomes a left-button drag past the touch slop, mouse and touchpad presses go to the program with their buttons and modifiers, hover goes as button-less motion and vt.c deduplicates motion per cell except in SGR-Pixels; otherwise a mouse press takes a pointer path through libghostty-vt's selection gesture with timed presses (clicks counting to words and lines, Ctrl for a command's output, Ctrl+Alt for rectangles, Shift extending), a right click selects the word unless a selection holds the cell and pins the floating menu there, Ctrl+click opens a link, a plain click moves the prompt's cursor and shows the IME, and touchpad swipes and pinches stay finger gestures.
@@ -249,11 +249,11 @@
 
 ### D63: A title list overlays the complete terminal content column
 
-- **What**: TabListView renders session-identity snapshots in a black RecyclerView overlay with 32 dp rows and at most ten visible rows, layered after the terminal/keys/banner column under the separate top bar; disabling its button removes the reserved margin, closes the list and reveals the current tab after layout.
-- **Why**: Titles and status need to be accessible without sacrificing terminal focus or allowing bottom keys to cover the list.
-- **Tradeoffs**: The list covers content, uses the shared selected color for list labels (android/tabbar D4), ellipsizes titles and temporarily hides covered controls from accessibility; taps on exposed keys dismiss it without sending input.
+- **What**: TabListView renders session-identity snapshots in a black RecyclerView overlay with 48 dp rows, vector Close actions, explicit current-tab semantics and at most ten visible rows, layered after the terminal/keys/banner column under the separate top bar; disabling its button removes the reserved margin, closes the list and reveals the current tab after layout.
+- **Why**: Titles and status need to be accessible without sacrificing terminal focus or allowing bottom keys to cover the list; comfortable targets and semantic selection make the overlay usable with touch and TalkBack.
+- **Tradeoffs**: The list covers content, uses the shared selected color plus semantic state for selection, ellipsizes titles and temporarily hides covered controls from accessibility; taller rows show fewer tabs.
 - **Watch out**: Preserve focus, close policy and unclipped IME-translated keys; animation clipping, TalkBack and live split-screen dismissal remain incompletely verified.
-- **Source**: 34348eda, 5c49c5a7, 562f2d78, 4918eabc; 39e55b4b; 71e94b55
+- **Source**: 34348eda, 5c49c5a7, 562f2d78, 4918eabc; 39e55b4b; 71e94b55; 48 dp/vector/semantic refinement in this change
 
 ### D64: Navigation haptics occur at explicit input boundaries
 
@@ -283,7 +283,7 @@
 
 - **What**: Both tab-number constants use 14 dp while bar and extra-key labels retain their existing dp sizing independent of system font scale.
 - **Why**: Tab numbers should match list-title size while fixed-size bars avoid font-scale clipping.
-- **Tradeoffs**: Larger digits have less room in 32 dp cells, while dialogs, menus and toasts still follow font scale.
+- **Tradeoffs**: Larger digits have less room in 48 dp cells, while dialogs, menus and toasts still follow font scale.
 - **Watch out**: Multi-digit numbers and OEM fonts need visual verification.
 - **Source**: 4aa2abf, 6254c6a8; 39e55b4b
 
@@ -297,11 +297,11 @@
 
 ### D66: Notification authorization is explicit and the banner can stay dismissed
 
-- **What**: A start-aligned 32 dp banner uses 14 dp text, 10 dp horizontal padding and a separate accessible close button with fallback line spacing disabled and shared button styling, persists dismissal independently of attempts, and shares NotificationPermission with Settings while preserving privacy checks, Android 13+ request-once behavior and settings fallback.
-- **Why**: Users should choose when to authorize notifications and be able to reclaim terminal space afterward.
+- **What**: A start-aligned 48 dp banner uses 14 dp text, 10 dp horizontal padding and a separate accessible 48 dp vector Close button with fallback line spacing disabled and shared icon/haptic styling, persists dismissal independently of attempts, and shares NotificationPermission with Settings while preserving privacy checks, Android 13+ request-once behavior and settings fallback.
+- **Why**: Users should choose when to authorize notifications and be able to reclaim terminal space afterward; the larger row and consistent vector action improve touch access.
 - **Tradeoffs**: Dismissal survives permission revocation, upgraded installations without request history may go straight to settings, and disabled individual channels do not trigger the banner.
 - **Watch out**: Keep the original MainActivity preference file and refresh on results/resume; Android 11–12, vendor settings, fallback navigation, TalkBack and final spacing remain unverified.
-- **Source**: f61072f3, 4918eabc, ce38e763; 39e55b4b
+- **Source**: f61072f3, 4918eabc, ce38e763; 39e55b4b; 48 dp/vector refinement in this change
 
 ### D67: Locale resources share feature ordering and expose five app languages
 
@@ -328,11 +328,11 @@
 
 ### D69: The terminal can request a battery optimization exemption
 
-- **What**: Show a 32 dp banner below notifications while the exemption is missing, check the privacy gate on tap, launch the system request and remember dismissal separately.
-- **Why**: Background command users need a discoverable way to request unrestricted battery use.
-- **Tradeoffs**: The two banners can occupy 64 dp together, and Settings provides another route after dismissal.
+- **What**: Show a 48 dp banner below notifications while the exemption is missing, check the privacy gate on tap, launch the system request and remember dismissal separately.
+- **Why**: Background command users need a discoverable way to request unrestricted battery use with a comfortable touch target.
+- **Tradeoffs**: The two banners can occupy 96 dp together, and Settings provides another route after dismissal.
 - **Watch out**: Vendor confirmation dialogs and missing-handler behavior still need device checks.
-- **Source**: 7a931d97
+- **Source**: 7a931d97; 48 dp/vector refinement in this change
 
 ### D70: Ongoing notifications use separate localized state and failure text
 
@@ -341,6 +341,20 @@
 - **Tradeoffs**: The detailed activity string and short notification title need parallel maintenance, including locale-specific punctuation.
 - **Watch out**: Resource compilation and lint were recorded for c97b00bf, while notification typography still needs device checks.
 - **Source**: c7e338a5, c97b00bf
+
+### D71: One prompt mark and one vector action system carry the brand
+- **What**: The README/website prompt geometry is defined once as `ic_tuxport_prompt`; the adaptive foreground and monochrome layer share an inset placement, notifications and Files roots use the unmasked mark, and terminal actions use white 24 dp vectors tinted at runtime through `terminalIconButton`.
+- **Why**: The launcher already matched the README, but notifications and text-glyph actions did not; one source of truth prevents brand drift and removes font-dependent icon rendering.
+- **Tradeoffs**: The website SVG remains manually synchronized, themed launchers may mask the mark differently, and the shared action family intentionally leaves literal terminal characters and extra-key labels as text.
+- **Watch out**: Check circle/squircle/square masks, themed icons, status-bar/shade rendering, dynamic wallpaper tints and Files-provider icons on devices.
+- **Source**: 48 dp vector-control and canonical-brand implementation in this change
+
+### D72: Startup failure is a branded recoverable state
+- **What**: The terminal shows the canonical prompt, an indeterminate progress indicator and live status during startup/restart. Failure replaces progress with selectable technical detail, a recovery hint and 48 dp Try again/Settings actions; retry calls `TerminalService.retryStart` only after a failed, idle start.
+- **Why**: A centered exception string gave no indication of progress and forced users to discover indirect recovery through the overflow menu.
+- **Tradeoffs**: The status panel consumes terminal-body space only while no terminal is available; technical detail remains visible rather than hidden behind an extra expansion step.
+- **Watch out**: Retry must remain main-thread-only, privacy-gated and inert while a kernel/start/transition/exit is active.
+- **Source**: recoverable-startup implementation in this change
 
 ## Superseded
 

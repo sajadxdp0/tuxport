@@ -223,10 +223,18 @@
           to services, or transmit files and other information. The data they send depends
           on those programs, your commands, and their configuration. This can continue in
           the background while the programs run. Use software and destinations you trust.</p>
-        <p>Opening a web link sends the address to your browser. Importing a file through
-          Android's file picker gives Tuxport access to the selected file and its name; a
-          cloud file provider may download it from its service. Sharing or saving a file
-          gives the selected recipient or provider the content needed for that action.</p>
+        <p>Web links from the terminal and guest browser launcher open inside Tuxport's
+          in-app browser. Pages can set cookies and use local browser storage for logins and
+          site state; third-party cookies are blocked unless you enable them in the browser
+          menu. Downloads go to Android's public Downloads folder through the system download
+          manager. You can share a page or open it in your default browser from the menu.</p>
+        <p>A site that asks for camera, microphone, or location access first shows a Tuxport
+          confirmation, then Android's permission prompt if you continue. Declining either
+          prompt denies the site. File uploads use Android's file picker and grant only the
+          selected files. Importing a file through Android's file picker gives Tuxport access
+          to the selected file and its name; a cloud file provider may download it from its
+          service. Sharing or saving a file gives the selected recipient or provider the
+          content needed for that action.</p>
         <p>Apart from the transfers described in this policy, Tuxport does not upload your
           local content to the developer. Third-party services control their own storage,
           retention, and processing locations, which may be outside your country.</p>
@@ -238,7 +246,7 @@
           <li><strong>Internet and network state</strong>
             (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>): support Linux
             programs' network connections, system-image downloads, mirror speed checks,
-            and network configuration. Android grants these without a runtime dialog.
+            and network configuration, and load web pages in the in-app browser. Android grants these without a runtime dialog.
             Without connectivity, network-dependent operations will not work.</li>
           <li><strong>Foreground service</strong>
             (<code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_SPECIAL_USE</code>):
@@ -263,10 +271,16 @@
             Privacy mode and protected actions such as exporting diagnostics in that mode.
             Android verifies your biometrics or screen-lock credential. Tuxport receives the
             authentication result, not your fingerprint, face template, PIN, pattern, or password.</li>
+          <li><strong>Browser camera, microphone, and location</strong>
+            (<code>CAMERA</code>, <code>RECORD_AUDIO</code>, <code>ACCESS_FINE_LOCATION</code>,
+            <code>ACCESS_COARSE_LOCATION</code>): requested only after a web site asks and you
+            confirm in Tuxport, followed by Android's runtime permission prompt. A site receives
+            access only after both steps. You can decline and continue browsing.</li>
         </ul>
-        <p>Tuxport uses Android's file picker for imports and exports rather than requesting
-          broad access to shared storage. It does not request Android permissions for your
-          contacts, location, camera, microphone, SMS, or call logs.</p>
+        <p>Tuxport uses Android's file picker for imports, exports, and browser uploads rather
+          than requesting broad access to shared storage. Outside the browser's site-initiated,
+          user-confirmed permission flow, it does not use Android permissions for contacts, SMS,
+          or call logs.</p>
         <p><strong>Allow other apps to access files</strong> is a Tuxport setting, off by default. Enabling
           it exposes the Linux environment through Android's system file picker. Other apps
           can access files or folders you grant them; access outside the Linux home directory

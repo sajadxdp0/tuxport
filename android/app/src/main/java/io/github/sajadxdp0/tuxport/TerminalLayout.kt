@@ -1,16 +1,20 @@
 package io.github.sajadxdp0.tuxport
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
@@ -34,17 +38,35 @@ internal class TerminalLayout(
     dismissNotificationPrompt: () -> Unit,
     requestBatteryExemption: () -> Unit,
     dismissBatteryPrompt: () -> Unit,
+    retryStart: () -> Unit,
+    openSettings: () -> Unit,
 ) {
     val screen = VtView(context, host).apply {
         setFontSize(fontSize)
         setBackgroundColor(TERMINAL_BG)
     }
-    private val status = TextView(context).apply {
-        // In the muted colour of the bars' labels, read once onCreate has applied the
-        // wallpaper's colours (Android 12 and later)
-        setTextColor(context.themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
-        gravity = Gravity.CENTER
-        setText(R.string.starting)
+    private val status = LayoutInflater.from(context).inflate(
+        R.layout.terminal_status, FrameLayout(context), false,
+    )
+    private val statusLogo: ImageView = status.findViewById(R.id.terminal_status_logo)
+    private val statusTitle: TextView = status.findViewById(R.id.terminal_status_title)
+    private val statusMessage: TextView = status.findViewById(R.id.terminal_status_message)
+    private val statusProgress: ProgressBar = status.findViewById(R.id.terminal_status_progress)
+    private val statusHint: View = status.findViewById(R.id.terminal_status_hint)
+    private val statusRetry: View = status.findViewById(R.id.terminal_status_retry)
+    private val statusSettings: View = status.findViewById(R.id.terminal_status_settings)
+    init {
+        statusLogo.imageTintList = ColorStateList.valueOf(
+            context.themeColor(androidx.appcompat.R.attr.colorPrimary),
+        )
+        statusRetry.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            retryStart()
+        }
+        statusSettings.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            openSettings()
+        }
     }
     /** The current tab's progress (OSC 9;4), along the top of the terminal. */
     val progressLine = ProgressLine(context)
@@ -71,7 +93,7 @@ internal class TerminalLayout(
         enable: () -> Unit,
         dismiss: () -> Unit,
     ) = LinearLayout(context).apply {
-        val rowHeight = context.dp(32)
+        val rowHeight = context.dp(48)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowHeight)
         isVisible = false
         orientation = LinearLayout.HORIZONTAL
@@ -101,10 +123,10 @@ internal class TerminalLayout(
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             setPadding(context.dp(10), 0, context.dp(10), 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        addView(button(dismiss).apply {
-            text = "×"
-            contentDescription = context.getString(dismissLabel)
-        }, LinearLayout.LayoutParams(rowHeight, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(context.terminalIconButton(
+            R.drawable.ic_close, dismissLabel,
+            context.themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant),
+        ) { dismiss() }, LinearLayout.LayoutParams(rowHeight, rowHeight))
     }
 
     private val content: LinearLayout
@@ -226,7 +248,23 @@ internal class TerminalLayout(
     fun showStatus(text: String) {
         screen.visibility = View.INVISIBLE
         status.visibility = View.VISIBLE
-        status.text = text
+        statusTitle.setText(R.string.starting)
+        statusMessage.text = text
+        statusProgress.visibility = View.VISIBLE
+        statusHint.visibility = View.GONE
+        statusRetry.visibility = View.GONE
+        statusSettings.visibility = View.GONE
+    }
+
+    fun showError(message: String) {
+        screen.visibility = View.INVISIBLE
+        status.visibility = View.VISIBLE
+        statusTitle.setText(R.string.start_failed_title)
+        statusMessage.text = message
+        statusProgress.visibility = View.GONE
+        statusHint.visibility = View.VISIBLE
+        statusRetry.visibility = View.VISIBLE
+        statusSettings.visibility = View.VISIBLE
     }
 
     fun showTerminal() {

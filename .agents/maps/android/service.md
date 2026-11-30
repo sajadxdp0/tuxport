@@ -101,13 +101,13 @@ sessions' internals and the console adapter (`android/vt`), native terminals and
 
 ## Public entry points
 
-- Lifecycle: `onCreate`, `onStartCommand` (EXIT_ALL, CANCEL_SWITCH, TOGGLE_KEEP_AWAKE, COPY_REPORT;
-  `START_NOT_STICKY`), `onBind`, `onTrimMemory`, `onDestroy`.
+- Lifecycle: `onCreate`, `onStartCommand` (EXIT_ALL, CANCEL_SWITCH, TOGGLE_KEEP_AWAKE, COPY_REPORT,
+  RETRY_START; `START_NOT_STICKY`), `onBind`, `onTrimMemory`, `onDestroy`.
 - Called by activities: `addListener`/`removeListener`, `createSession(account = login setting,
   cwd = null)`/`removeSession`, the `current` setter, `exitAll`, `setTier`,
   `setRunPolicy`, `switchTo`/`cancelSwitch`/`canSwitch`,
   `setLogin`, `setFileAccess`, `setFillWide`, `setCursorStyle`, `setCursorBlink`,
-  `setVolumeKeysSwitchTabs`, `setShowTabList`, `takeNotice`; state read by them: `machine`, `startError`,
+  `setVolumeKeysSwitchTabs`, `setShowTabList`, `retryStart`, `takeNotice`; state read by them: `machine`, `startError`,
   `progress`, `switching`, `sessions`, `focus`, the settings.
 - Settings read without the service: `Settings.login` and `fileAccess` by `Documents`,
   `Settings.fillWide` and `Settings.showTabList` by `MainActivity` (in `onStart` and `onSettingsChanged`) and
@@ -144,7 +144,8 @@ sessions' internals and the console adapter (`android/vt`), native terminals and
   `startError`, updates the wake lock and notification ("Cannot start" with the error in its body,
   unless privacy mode hides it), reports it to the
   listeners, and stops the service as soon as no UI is left and no distro switch is downloading
-  (there is no kernel, so no poll would end it; opening the app tries again).
+  (there is no kernel, so no poll would end it; opening the app tries again). `retryStart` allows
+  an explicit UI retry only after failure with no kernel/start/transition/exit in progress.
 - Which start: when no store is ready (`startOrImport`, at creation and when an exit finishes with
   a UI back) the distro the last import was started for is imported first, otherwise the store
   starts as it is.
@@ -297,7 +298,8 @@ sessions' internals and the console adapter (`android/vt`), native terminals and
   reach the main thread. The callback has a 2 s wait; expired queued work is cancelled, but a
   callback already executing is not interrupted.
   `onOpenUrl` succeeds only with a live kernel and a listener accepting it; MainActivity requires
-  window focus and reports Android intent acceptance. The reply is `OK` or an ASCII `ERROR`.
+  window focus and `TerminalLinks` reports acceptance of the explicit `BrowserActivity` intent.
+  The reply is `OK` or an ASCII `ERROR`.
   This is kernel-wide, with no originating-tab identity: any guest process may ask while the
   terminal is focused, including detached multiplexers. Background-app requests fail, not queue.
 - A bell in the tab in front (`inFront`: it is `current` and `MainActivity` is a listener, so not

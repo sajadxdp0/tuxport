@@ -51,11 +51,11 @@ remain `android/terminal`; terminal key encoding remains `android/vtview`.
   they all fit from 360 dp on. Narrower, the first seven columns of both rows scroll sideways
   together under the finger (turning the page keeps the scroll position) and under the last, which
   stays at the right edge; while more keys lie beyond, they fade out over 32 dp ending 6 dp inside
-  the last column, in the blank before SHIFT, as the tab row's into `×`, and a touch there goes to
-  the last column's key. A sideways slide past the touch slop then scrolls and cancels the key it
-  started on, unless that key is already held, and with gesture navigation the scrolling part is
-  excluded from the system's back gesture. With nothing to scroll the keys keep every touch and the
-  edge its gesture. No lines are drawn between or around the keys.
+  the last column, in the blank before SHIFT, as the tab row fades into Close, and a touch there
+  goes to the last column's key. A sideways slide past the touch slop then scrolls and cancels the
+  key it started on, unless that key is already held, and with gesture navigation the scrolling
+  part is excluded from the system's back gesture. With nothing to scroll the keys keep every
+  touch and the edge its gesture. No lines are drawn between or around the keys.
 - An available width of at least 600 dp in either orientation, or landscape with configuration
   `screenHeightDp <= 480`, uses one 32 dp row. `onMeasure` chooses the mode from its width
   constraint after the root's system-bar/cutout/IME side padding; keyboard height does not choose
@@ -135,11 +135,11 @@ remain `android/terminal`; terminal key encoding remains `android/vtview`.
 - The tab row and the extra keys' grid draw into their end padding (`clipToPadding` off).
   `HorizontalScrollView` leaves the padding out of its scroll range and fade strength, and `View`
   draws the fading edge at the padding; a right padding offset (`isPaddingOffsetRequired`,
-  `getRightPaddingOffset`) carries the edge into `×` or the last column without changing either.
+  `getRightPaddingOffset`) carries the edge into Close or the last column without changing either.
   `canScrollHorizontally` counts the end padding as shown (from 315 dp on the keys would find
   nothing to scroll), so the extra keys compare the grid's width with the room between the
-  paddings. How far a fade reaches in (12 dp into `×` at 14 dp, 6 dp into SHIFT at 12 dp) fits
-  the blank before the glyph in Roboto; another label size or font can put the fade over it.
+  paddings. The tab fade reaches 12 dp into Close, ending at its 24 dp vector icon; the key fade
+  reaches 6 dp into SHIFT. Another icon or label size can put a fade over the artwork.
 - The indicators are drawn by the containers (the tab row, each page's grid, the fixed column) in
   `dispatchDraw`, over their labels, so a change of state must invalidate the container, not the
   label: `refresh` invalidates the shown grid and the fixed column (turning pages refreshes the

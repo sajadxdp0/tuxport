@@ -18,22 +18,22 @@ policy; changing this page does not change permission enforcement or data handli
 No runtime classes or application state. `dist/index.html` contains the homepage and
 `dist/privacy.html` contains the policy, each with inline CSS; `README.md` explains
 preview, content maintenance and publication. `dist/favicon.svg` is a directly maintained
-asset adapted from the Android launcher foreground and colors, and `dist/fonts/tuxport-mono.woff2`
-is the app's terminal typeface (JetBrains Mono, OFL beside it) subset for the site's glyphs,
-rebuilt with the README's pyftsubset command. Both pages share inline design tokens from the
-app's Neon Terminal palette (`values/colors.xml`: base `#0d1117`, cyan primary `#00e5ff`,
-magenta secondary `#ff4081`; text `#e6edf3`; the homepage's fact panel and the policy's code
-chips use a `#161b22` surface tone) plus modern plain CSS: custom properties, `color-mix()`
-hairlines, `clamp()` fluid type and spacing, and grid/flex layout, still with no JavaScript or
-remote assets. Both headers are flat on the base color with a full-bleed hairline and the
-inner column row, and the mono stack puts `JetBrainsMono Nerd Font` first so machines with it
-use their own copy, falling back to the bundled subset. The homepage is one left-aligned fluid
-column with no layout breakpoints: the prompt mark as its only visual, a short headline with
-two actions, and the `dl` fact table (distribution, requirements, support — the license row is
-deliberately absent) as a highlighted surface panel whose labels carry the magenta secondary,
-with the cyan primary driving hovers, focus and selection; the footer is the single colophon
-line "© 2026 tuxport". The policy page adds a site header linking home and keeps its ten
-sections verbatim.
+asset adapted from Android's canonical `ic_tuxport_prompt` and colors, and
+`dist/fonts/tuxport-mono.woff2` is the app's terminal typeface (JetBrains Mono, OFL beside it)
+subset for the site's glyphs, rebuilt with the README's pyftsubset command. Both pages share
+inline design tokens from the app's Neon Terminal palette (`values/colors.xml`: base `#0d1117`,
+cyan primary `#00e5ff`, magenta secondary `#ff4081`; text `#e6edf3`; the homepage's fact panel
+and the policy's code chips use a `#161b22` surface tone) plus modern plain CSS: custom properties,
+`color-mix()` hairlines, `clamp()` fluid type and spacing, and grid/flex layout, still with no
+JavaScript or remote assets. Both headers are flat on the base color with a full-bleed hairline
+and the inner column row, and the mono stack puts `JetBrainsMono Nerd Font` first so machines
+with it use their own copy, falling back to the bundled subset. The homepage is one left-aligned
+fluid column with no layout breakpoints: the prompt mark as its only visual, a short headline
+with two actions, and the `dl` fact table (distribution, requirements, support — the license
+row is deliberately absent) as a highlighted surface panel whose labels carry the magenta
+secondary, with the cyan primary driving hovers, focus and selection; the footer is the single
+colophon line "© 2026 tuxport". The policy page adds a site header linking home and keeps its
+ten sections verbatim.
 
 ## Public entry points
 
@@ -64,15 +64,16 @@ Direct Upload takes that directory; Git integration uses root `website`, output
 The current project uses Direct Upload via Wrangler with production branch `main`;
 local edits require another deployment and are not automatically published from Git.
 
-The favicon mirrors the Android launcher foreground: the terminal prompt as solid white
-geometry (a mitered chevron and an underscore bar) on a `#0d1117` rounded tile, with a
-fixed `26 25 56 56` viewBox that removes adaptive-icon padding. Maintainers edit the SVG
-directly; serving and deployment need neither Python nor Android.
+The favicon mirrors Android's canonical prompt mark: the terminal prompt as solid white geometry
+(a mitered chevron and an underscore bar) on a `#0d1117` rounded tile, with a fixed `26 25 56 56`
+viewBox that removes adaptive-icon padding. Android derives its launcher, themed icon,
+notification and Files-provider marks from the same 24 dp vector; maintainers edit the SVG
+directly, with no generation step.
 
-The ten policy sections cover local processing, diagnostics and support, network
-destinations, Android permissions, security, retention/deletion, choices, changes
-and contact. The policy distinguishes automatic mirror probes, local diagnostics,
-user-directed sharing and network traffic from guest programs.
+The ten policy sections cover local processing, diagnostics and support, network destinations,
+Android permissions, security, retention/deletion, choices, changes and contact. The policy
+distinguishes automatic mirror probes, local diagnostics, user-directed sharing, guest-program
+traffic, and in-app browser page requests/cookies/downloads plus site-initiated runtime permissions.
 
 ## Dependencies (inbound / outbound)
 
@@ -84,8 +85,8 @@ user-directed sharing and network traffic from guest programs.
 - `android/privacy`, `android/documents`, `android/file-import`, `android/terminal`:
   authentication, file grants, selected imports and clipboard interactions.
 - Maintainer-supplied developer identity/contact and actual support-mail handling.
-- `android/terminal`: launcher foreground vector and `values/colors.xml` are the
-  design sources for favicon geometry and colors, with no automatic synchronization.
+- `android/terminal`: the canonical prompt vector and `values/colors.xml` are the design sources
+  for favicon geometry and colors, with no automatic synchronization.
 
 ### Outbound
 

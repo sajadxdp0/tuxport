@@ -1,11 +1,11 @@
 # android/tabbar Map
 
 > Static understanding snapshot, not a decision history.
-> See `.agents/decisions/android/tabbar.md` for the paired decision history (not yet created; pre-split decisions D4, D18–D24, D27, the drawing half of D39, D51 and D54 stay in `.agents/decisions/android/terminal.md`).
+> See `.agents/decisions/android/tabbar.md` for the paired decision history (pre-split decisions D4, D18–D24, D27, the drawing half of D39, D51, D54 and D63–D65 stay in `.agents/decisions/android/terminal.md`).
 >
 > Verified: 2026-11-15 (split out of the android/terminal full mapping of 2026-11-14; the boundary was checked against the source at the split)
 >
-> Maintained: 2026-11-17 (targeted verification only since the full mapping; latest change: shared terminal control colours with stronger state contrast)
+> Maintained: 2026-11-25 (targeted verification only since the full mapping; latest change: 48 dp vector action controls and explicit current-tab accessibility state)
 
 ## Responsibilities
 
@@ -19,15 +19,15 @@ helpers in `ExtraKeysView` belong to `android/keys`, and `Ui.kt`, strings/themes
 
 ## Key types
 
-- `TabBarView` — the tab bar (optional `⧉` fixed at the left, a scrolling row of numbered tabs, with `×`, `+`, Import and `⋮` over its
-  end): shows the sessions and the current one it is given (`render`) and sends taps on tabs and
-  buttons and the ⋮ anchor to a `Target` (`show`, `closeCurrent`,
-  `newTab`, `importFiles`, `menu`, `listTabs`); `setImportEnabled` controls the import button;
-  `setListOpen` highlights the list button; `setListVisible` changes its visibility and the row's start margin;
-  it draws the other tabs' progress and status marks and redraws them
-  on `refreshStatus`; `Tab` (one per session: its number in the row, which slides, rolls to a new
-  number and fades out when closed); `TabNumber` (in its own file: the number, a `TextView`
-  drawing its digits itself so they can roll).
+- `TabBarView` — the tab bar (optional vector tab-list control fixed at the left, a scrolling row
+  of numbered tabs, with vector Close, New tab, Import and More actions over its end): shows the
+  sessions and the current one it is given (`render`) and sends taps on tabs and buttons and the
+  More anchor to a `Target` (`show`, `closeCurrent`, `newTab`, `importFiles`, `menu`, `listTabs`);
+  `setImportEnabled` controls the import button; `setListOpen` highlights the list button;
+  `setListVisible` changes its visibility and the row's start margin; it draws the other tabs'
+  progress and status marks and redraws them on `refreshStatus`; `Tab` (one per session: its number
+  in the row, which slides, rolls to a new one and fades out when closed); `TabNumber` (in its own
+  file: the number, a `TextView` drawing its digits itself so they can roll).
 - `TabMarks` — shared progress/status drawing and accessible status text for the bar and list;
   draws over a direct child number, following its translation and opacity, and reports whether
   a sweep needs another frame. Each container owns the redraw scheduling.
@@ -51,27 +51,22 @@ helpers in `ExtraKeysView` belong to `android/keys`, and `Ui.kt`, strings/themes
 
 ### The tab bar
 
-- One 32 dp row in any window: `⧉`, shown by default and controlled by Settings' Terminal switch,
-  is fixed in the leftmost 32 dp and opens the tab list, with the
-  scrolling tabs starting to its right, and `×` (closes the
-  current tab; hidden while there is none), `+` (opens a session while the kernel runs, in the
-  current tab's directory: its console's foreground group's, read from the kernel on the main thread
-  as a spawn is; the home directory without a current tab or once its shell ended), Import
-  (`@`, using the shared text-button style, disabled at 38% opacity while unavailable or occupied),
-  and `⋮` (a menu:
-  "Find", disabled with no current tab, "Clear screen", disabled without a current tab whose
-  terminal exists or while it shows the alternate screen, "Reset terminal", disabled without such a
-  tab, "Close other tabs", disabled when there is no other, "Close all tabs", disabled with no tabs,
-  "Keep screen on" (a checkbox), and Settings; Clear screen and Reset terminal are android/vt's;
-  Find is enabled for a current tab whose terminal does not exist yet, where searching does
-  nothing) over its end, every tab and
-  button a 32 dp square with its label centred. The tabs pass under the buttons, which hide them,
-  and an end padding as wide as the buttons lets the last tab scroll out from under them; while more
-  tabs lie beyond, the row fades out over 32 dp ending 12 dp inside `×`, in the blank before its
-  glyph (the scroll view's right fading edge; the left edge does not fade).
-- Ui.kt's `terminalControlColor` supplies ordinary labels (on-surface-variant blended with 40%
-  black) and selected labels/indicators (primary blended with 25% white). The bar, open-list
-  button and list rows use the same palette as the extra keys; progress/status colours are unchanged.
+- One 48 dp row in any window: the vector tab-list control, shown by default and controlled by
+  Settings' Terminal switch, is fixed in the leftmost 48 dp and opens the tab list, with the
+  scrolling tabs starting to its right, and vector Close (closes the current tab; hidden while
+  there is none), New tab (opens a session while the kernel runs, in the current tab's directory:
+  its console's foreground group's, read from the kernel on the main thread as a spawn is; the home
+  directory without a current tab or once its shell ended), Import (using the shared vector-icon
+  style, disabled at 38% opacity while unavailable or occupied), and More (a menu: Find, Clear
+  screen, Reset text size, Reset terminal, Close other tabs, Close all tabs, Keep screen on and
+  Settings, with the same availability rules as the activity) over its end. Every tab and fixed
+  action is a 48 dp square. The tabs pass under the buttons, which hide them, and an end padding as
+  wide as the buttons lets the last tab scroll out from under them; while more tabs lie beyond, the
+  row fades out over 32 dp ending 12 dp inside Close, at the 24 dp icon's left edge.
+- `Ui.terminalIconButton` supplies 24 dp white vector artwork tinted with `terminalControlColor`,
+  native tooltips/accessibility descriptions, a theme ripple and `KEYBOARD_TAP` haptics. The
+  launcher, themed icon, notifications and Files-provider roots share the canonical
+  `ic_tuxport_prompt` mark; `ic_launcher_mark` places it at the README/website coordinates.
 - A tab shows its number (from 1, by position): the current one in the selected colour above the
   indicator, the others muted, an ended one faded (38% opacity, its indicator too). The current
   tab is scrolled into view after each change, clear of the fade, or to the row's end when less
@@ -114,27 +109,28 @@ helpers in `ExtraKeysView` belong to `android/keys`, and `Ui.kt`, strings/themes
   for your answer", "Waiting for credentials", "Waiting for you", "Done", "Failed", "Working", or
   "Paused" for a paused progress, with the percentage when there is one; an idle status alone says
   nothing; for the
-  current tab too, though only the other tabs draw marks), and the `×`, `+` and `⋮` buttons by
-  name (`⋮` as "More options").
-- The five fixed buttons (`⧉`, `×`, `+`, `@`, `⋮`) use native Android tooltips with the same
-  localized names as their accessibility descriptions. Long presses show the name without
-  running the click action, as for numbered tabs' title tooltips.
-- Import announces "Import files". The four fixed controls reserve 128 dp at the end of the
-  scrolling row; the fade still reaches into `×`. The list button reserves another 32 dp at the left
-  only while shown. Hiding it uses `GONE` and removes the row's start margin; changing visibility
-  reveals the current tab after layout, and layout updates gesture exclusion to the new row bounds.
-  `MainActivity` reads `Settings.showTabList` on start and on live settings changes, closing an open
-  list before hiding its button, including while both activities are visible in split screen.
+  current tab too, though only the other tabs draw marks), and the Close, New tab and More buttons
+  by name (More as "More options"). The current tab publishes `isSelected` and the localized
+  "Current tab" state description.
+- The five fixed vector controls use native Android tooltips with the same localized names as
+  their accessibility descriptions. Long presses show the name without running the click action,
+  as for numbered tabs' title tooltips.
+- Import announces "Import files". The four fixed controls reserve 192 dp at the end of the
+  scrolling row; the fade still reaches into Close. The list button reserves another 48 dp at the
+  left only while shown. Hiding it uses `GONE` and removes the row's start margin; changing
+  visibility reveals the current tab after layout, and layout updates gesture exclusion to the new
+  row bounds. `MainActivity` reads `Settings.showTabList` on start and on live settings changes,
+  closing an open list before hiding its button, including while both activities are visible in
+  split screen.
 - The tab list overlays the notification banner, terminal and extra keys in the same activity
   window, without regridding it, on black with no gap, margins, border, rounded corners or elevation.
-  Rows are 32 dp, labels 14 dp for the
-  number, title and close button; the current row uses selected text and ended titles
-  are faded and marked. At most ten rows fit, further limited by the content height below the top bar
-  (including the notification banner when visible); the list scrolls and opens with the current
-  tab visible. Its themed vertical scrollbar appears
-  while scrolling and fades afterward; no thumb is drawn when all rows fit. Titles use the bar’s `sh` fallback.
-  Every running row, including the current tab, draws the shared progress bar and status dot
-  around its number. Selected text colour alone marks selection in the list; ended rows show no marks.
+  Rows are 48 dp with 14 dp number/title labels and a vector Close button; the current row uses
+  selected text, selected semantics and the localized current-tab state description, and ended
+  titles are faded and marked. At most ten rows fit, further limited by the content height below
+  the top bar (including the notification banner when visible); the list scrolls and opens with the
+  current tab visible. Its themed vertical scrollbar appears while scrolling and fades afterward;
+  no thumb is drawn when all rows fit. Titles use the bar's `sh` fallback. Every running row,
+  including the current tab, draws the shared progress bar and status dot around its number.
   `MainActivity.onTabStatus` refreshes the open list's report snapshots and accessible descriptions
   alongside the bar and progress line, without resetting scroll. Only rows drawing a sweep request
   another frame; closing the list detaches and clears its rows.
@@ -205,9 +201,8 @@ helpers in `ExtraKeysView` belong to `android/keys`, and `Ui.kt`, strings/themes
   by a fraction of a pixel as a roll starts or ends. The blur is a `BlurMaskFilter` on the
   `TextView`'s own paint, made in the roll's update listener (`onDraw` must not allocate) and
   cleared after each draw.
-- The tab bar's buttons are characters in the system font: `⧉`, `+`, `@`, `⋮` and `×` (the multiplication
-  sign, which Roboto draws like its `+`). `✕` (U+2715) is not in Roboto, and the fallback font's
-  glyph is larger and thinner than the others. `@` opens file import.
+- The tab bar's actions are 24 dp vectors inside 48 dp squares, not font glyphs. Keep their source
+  artwork white and apply `terminalControlColor` at runtime so dynamic palettes still work.
 - The programmatically built tab list must assign `verticalScrollbarThumbDrawable` from the
   theme, as the terminal view does; enabling the scrollbar alone does not initialize its drawable.
 - The tab row and the extra keys' grid draw into their end padding (`clipToPadding` off).

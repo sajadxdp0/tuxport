@@ -17,6 +17,55 @@
     <string name="stopping">正在停止服务…</string>
     <string name="start_failed_title">无法启动</string>
     <string name="start_failed">无法启动：%1$s</string>
+    <string name="start_retry">重试</string>
+    <string name="start_failed_hint">请检查网络连接，或打开设置重置 Linux 系统。</string>
+
+    <!-- In-app browser -->
+    <string name="browser_address_hint">搜索或输入地址</string>
+    <string name="browser_reload">重新加载</string>
+    <string name="browser_stop">停止加载</string>
+    <string name="browser_forward">前进</string>
+    <string name="browser_home">主页</string>
+    <string name="browser_tabs">标签页</string>
+    <plurals name="browser_tabs_count">
+        <item quantity="other">%1$d 个标签页</item>
+    </plurals>
+    <string name="browser_new_tab">新建标签页</string>
+    <string name="browser_close_tab">关闭标签页</string>
+    <string name="browser_share">分享</string>
+    <string name="browser_find">在页面中查找</string>
+    <string name="browser_find_hint">在页面中查找</string>
+    <string name="browser_desktop_site">桌面版网站</string>
+    <string name="browser_mobile_site">移动版网站</string>
+    <string name="browser_downloads">下载</string>
+    <string name="browser_open_external">用默认浏览器打开</string>
+    <string name="browser_third_party_cookies">允许第三方 Cookie</string>
+    <string name="browser_error_title">无法加载页面</string>
+    <string name="browser_error_message">请检查网络连接后重试。</string>
+    <string name="browser_ssl_error">无法验证网站的安全证书。</string>
+    <string name="browser_renderer_error">页面意外停止，请重试。</string>
+    <string name="browser_retry">重试</string>
+    <string name="browser_invalid_address">请输入有效的网址</string>
+    <string name="browser_download_started">已开始下载</string>
+    <string name="browser_download_failed">无法开始下载</string>
+    <string name="browser_download_unsupported">Tuxport 无法保存此下载</string>
+    <string name="browser_unsupported_link">无法在 Tuxport 中打开此链接</string>
+    <string name="browser_tab_limit">最多可同时打开 20 个标签页</string>
+    <string name="browser_start_page">新标签页</string>
+    <string name="browser_secure_connection">安全连接</string>
+    <string name="browser_insecure_connection">未加密</string>
+    <string name="browser_permission_title">允许网站访问？</string>
+    <string name="browser_permission_message">%1$s 请求访问您的相机、麦克风或位置信息。</string>
+    <string name="browser_start_tagline">Linux 终端与网页，一处搞定。</string>
+    <string name="browser_start_search">搜索网页</string>
+    <string name="browser_start_search_action">搜索</string>
+    <string name="browser_quick_links">快捷链接</string>
+    <string name="browser_start_github">GitHub</string>
+    <string name="browser_start_alpine">Alpine 文档</string>
+    <string name="browser_start_duckduckgo">DuckDuckGo</string>
+    <string name="browser_start_footer">链接在 Tuxport 内打开；也可从菜单中用默认浏览器打开。</string>
+    <string name="browser_tab_description">%1$s，%2$s</string>
+    <string name="browser_close_tab_description">关闭%1$s</string>
 
     <!-- Tabs and terminal controls -->
     <string name="new_tab">新建标签页</string>
@@ -53,6 +102,9 @@
     <string name="tab_description_status">标签页 %1$d：%2$s（%3$s）</string>
     <string name="tab_ended">%1$s（已结束）</string>
     <string name="close_tab_description">关闭标签页 %1$d：%2$s</string>
+
+    <!-- Terminal navigation accessibility -->
+    <string name="tab_current">当前标签页</string>
 
     <!-- Search -->
     <string name="find">查找</string>

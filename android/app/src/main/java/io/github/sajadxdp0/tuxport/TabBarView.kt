@@ -3,6 +3,7 @@ package io.github.sajadxdp0.tuxport
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.InsetDrawable
@@ -24,12 +25,12 @@ import io.github.sajadxdp0.tuxport.TabBarView.Companion.LEAVE_SCALE
 
 /**
  * The tab bar, one row in any window: a scrolling row of tabs, each a square with its number (a
- * long press shows its title), with an optional `⧉` fixed at the left and `×` (closes the current tab), `+`,
- * Import and `⋮` over its end. Tabs fade into the left part of `×` while more lie beyond. Scrolled away from the
- * current tab, the row brings it back into view a few seconds after it comes to rest. When tabs
- * close, the ones after them slide into their places and then roll to their new numbers. The
- * other tabs show what their programs report: progress under the number, a dot for a program
- * that waits for the user, failed or is done ([drawMarks]).
+ * long press shows its title), with an optional tab-list control fixed at the left and Close,
+ * New tab, Import and More actions over its end. Tabs fade into the left part of Close while more
+ * lie beyond. Scrolled away from the current tab, the row brings it back into view a few seconds
+ * after it comes to rest. When tabs close, the ones after them slide into their places and then
+ * roll to their new numbers. The other tabs show what their programs report: progress under the
+ * number, a dot for a program that waits for the user, failed or is done ([drawMarks]).
  *
  * It shows the sessions it is given ([render]) and passes taps on to a [Target]: the sessions,
  * and which of them is current, belong to the activity. The android/tabbar map.
@@ -39,22 +40,22 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
 
     /** Where taps on the bar go: the activity, which owns the sessions. */
     interface Target {
-        /** `⧉`: toggle the list of tab titles. */
+        /** The tab-list control: toggle the list of tab titles. */
         fun listTabs()
 
         /** A tab was tapped. */
         fun show(session: VtSession)
 
-        /** `×`: the current tab is to close. */
+        /** Close the current tab. */
         fun closeCurrent()
 
-        /** `+`. */
+        /** Open a new tab. */
         fun newTab()
 
-        /** `@`: select files to import. */
+        /** Import files. */
         fun importFiles()
 
-        /** `⋮`: its menu, at [anchor]. */
+        /** More actions: the menu, at [anchor]. */
         fun menu(anchor: View)
     }
 
@@ -153,48 +154,41 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
         addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
-    private val listButton = button("⧉") { target.listTabs() }.apply {
-        contentDescription = context.getString(R.string.tab_list)
-        tooltipText = contentDescription
-    }
+    private val listButton = context.terminalIconButton(
+        R.drawable.ic_tabs, R.string.tab_list, mutedColor,
+    ) { target.listTabs() }
+
+    /** Close the current tab, hidden while there is no current tab. */
+    private val closeButton = context.terminalIconButton(
+        R.drawable.ic_close, R.string.close_tab, mutedColor,
+    ) { target.closeCurrent() }
+
+    private val importButton = context.terminalIconButton(
+        R.drawable.ic_import, R.string.import_files, mutedColor,
+    ) { target.importFiles() }
 
     /**
-     * `×`, hidden while there is no current tab. The multiplication sign, which Roboto draws like
-     * its +; U+2715 (✕) is not in Roboto, and the fallback font's is larger and thinner than + and ⋮.
-     */
-    private val closeButton = button("×") { target.closeCurrent() }.apply {
-        contentDescription = context.getString(R.string.close_tab)
-        tooltipText = contentDescription
-    }
-
-    private val importButton = button("@") { target.importFiles() }.apply {
-        contentDescription = context.getString(R.string.import_files)
-        tooltipText = contentDescription
-    }
-
-    /**
-     * `×`, `+`, Import and `⋮` over the row's end. Black but for the left part of × the fade reaches into,
-     * so the tabs under the buttons are hidden, and taking every touch there, so a tab under the
-     * hidden × cannot be tapped; TalkBack skips the group and reads each button.
+     * Close, New tab, Import and More over the row's end. Black but for the left part of Close
+     * the fade reaches into, so the tabs under the buttons are hidden, and taking every touch
+     * there, so a tab under the hidden Close cannot be tapped; TalkBack skips the group and reads
+     * each button.
      */
     private val buttons = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         background = InsetDrawable(TERMINAL_BG.toDrawable(), dp(FADE_INTO_CLOSE_DP), 0, 0, 0)
         // The inset comes as padding with the background, which would widen the group to the
-        // left by as much and keep the black at the left of ×
+        // left by as much and keep the black at the left of Close
         setPadding(0, 0, 0, 0)
         isClickable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         addView(closeButton, item())
-        addView(button("+") { target.newTab() }.apply {
-            contentDescription = context.getString(R.string.new_tab)
-            tooltipText = contentDescription
-        }, item())
+        addView(context.terminalIconButton(
+            R.drawable.ic_add, R.string.new_tab, mutedColor,
+        ) { target.newTab() }, item())
         addView(importButton, item())
-        addView(button("⋮") { target.menu(it) }.apply {
-            contentDescription = context.getString(R.string.more_options)
-            tooltipText = contentDescription
-        }, item())
+        addView(context.terminalIconButton(
+            R.drawable.ic_more, R.string.more_options, mutedColor,
+        ) { target.menu(it) }, item())
     }
 
     // With gesture navigation, a slide from the screen's left edge over the tabs scrolls them
@@ -268,7 +262,7 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
 
     fun setListOpen(open: Boolean) {
         listButton.isSelected = open
-        listButton.setTextColor(if (open) currentColor else mutedColor)
+        listButton.imageTintList = ColorStateList.valueOf(if (open) currentColor else mutedColor)
     }
 
     fun setListVisible(visible: Boolean) {
@@ -421,6 +415,7 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
             view.tooltipText = title(session)
             view.alpha = if (session.isRunning) 1f else ENDED_ALPHA
             if (slideFrom?.containsKey(this) != true) view.text = number(i)
+            view.isSelected = session === current
             view.setTextColor(if (session === current) currentColor else mutedColor)
         }
 
@@ -432,6 +427,7 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
             } else {
                 context.getString(R.string.tab_description_status, i + 1, title(session), status)
             }
+            view.stateDescription = if (session === current) context.getString(R.string.tab_current) else null
         }
 
         /** Slides to its place in the row, then takes the number of that place. */
@@ -469,25 +465,12 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
         return if (session.isRunning) text else context.getString(R.string.tab_ended, text)
     }
 
-    /** A button: a square as tall as the bar ([item]) with its label centred. */
-    private fun button(label: String, onClick: (View) -> Unit) = TextView(context).apply {
-        text = label
-        setTextColor(mutedColor)
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, BAR_LABEL_DP)
-        gravity = Gravity.CENTER
-        background = touchFeedback()
-        setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            onClick(it)
-        }
-    }
-
     /** A tab or a button: a square as tall as the bar. */
     private fun item() = LinearLayout.LayoutParams(dp(BAR_DP), ViewGroup.LayoutParams.MATCH_PARENT)
 
     companion object {
         /** The bar's height, and the side of its tabs and buttons (the search bar's too). */
-        const val BAR_DP = 32
+        const val BAR_DP = 48
 
         /**
          * The size of the buttons' labels. In dp, not sp: the bar's height is fixed, so its labels
@@ -499,7 +482,7 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
         private const val TAB_NUMBER_DP = 14f
 
         /**
-         * How far the fade reaches into `×`, ending in the blank before its glyph; the rest of
+         * How far the fade reaches into Close, ending at the 24 dp icon's left edge; the rest of
          * [ExtraKeysView.FADE_DP] lies at its left.
          */
         private const val FADE_INTO_CLOSE_DP = 12

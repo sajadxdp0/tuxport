@@ -79,7 +79,8 @@ internal object Updater {
     /**
      * Copies [packageFile] (already verified by [Rootfs.fetch]) into the system's Downloads
      * folder as [name] and deletes it, returning where the copy landed. The row is pending
-     * until it is complete, so no half package is ever offered.
+     * until it is complete, so no half package is ever offered, and a provider that fails at
+     * any step leaves no row and no cache file behind.
      */
     @Throws(IOException::class)
     fun intoDownloads(context: Context, packageFile: File, name: String): Uri {
@@ -90,21 +91,25 @@ internal object Updater {
             put(MediaStore.MediaColumns.RELATIVE_PATH, "Download")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IOException("the Downloads provider gave no file")
         try {
-            resolver.openOutputStream(uri)?.use { output -> packageFile.inputStream().use { it.copyTo(output) } }
-                ?: throw IOException("the Downloads provider gave no stream")
-            values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-        } catch (e: IOException) {
-            resolver.delete(uri, null, null)
-            throw e
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("the Downloads provider gave no file")
+            try {
+                resolver.openOutputStream(uri)?.use { output -> packageFile.inputStream().use { it.copyTo(output) } }
+                    ?: throw IOException("the Downloads provider gave no stream")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                if (resolver.update(uri, values, null, null) != 1) {
+                    throw IOException("the Downloads provider did not complete the file")
+                }
+            } catch (e: Exception) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
+            return uri
         } finally {
             packageFile.delete()
         }
-        return uri
     }
 
     private const val LATEST = "https://api.github.com/repos/sajadxdp0/tuxport/releases/latest"

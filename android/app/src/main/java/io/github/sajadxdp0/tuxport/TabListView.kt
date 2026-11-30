@@ -164,11 +164,12 @@ internal class TabListView(context: Context, private val target: Target) : Frame
             addView(number, square())
             addView(title, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         }
-        private val close = label(TabBarView.BAR_LABEL_DP).apply {
-            text = "×"
-            gravity = Gravity.CENTER
-            setTextColor(muted)
-            background = touchFeedback()
+        private val close = context.terminalIconButton(
+            R.drawable.ic_close, R.string.close_tab, muted,
+        ) {
+            val session = entry?.session ?: return@terminalIconButton
+            target.close(session)
+        }.apply {
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
             isFocusable = true
         }
@@ -186,11 +187,6 @@ internal class TabListView(context: Context, private val target: Target) : Frame
                 it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 target.show(session)
             }
-            close.setOnClickListener {
-                val session = entry?.session ?: return@setOnClickListener
-                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                target.close(session)
-            }
         }
 
         fun bind(entry: Entry, partial: Boolean = false) {
@@ -204,6 +200,7 @@ internal class TabListView(context: Context, private val target: Target) : Frame
                 number.setTextColor(color)
                 title.setTextColor(color)
                 select.isSelected = entry.selected
+                select.stateDescription = if (entry.selected) context.getString(R.string.tab_current) else null
             }
             if (previous?.running != entry.running) select.alpha = if (entry.running) 1f else ENDED_ALPHA
             val status = marks.describe(entry.running, entry.progress, entry.status)

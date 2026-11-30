@@ -17,6 +17,55 @@
     <string name="stopping">サービスを停止中…</string>
     <string name="start_failed_title">起動できません</string>
     <string name="start_failed">起動できません：%1$s</string>
+    <string name="start_retry">再試行</string>
+    <string name="start_failed_hint">接続を確認するか、設定を開いてLinuxシステムをリセットしてください。</string>
+
+    <!-- In-app browser -->
+    <string name="browser_address_hint">検索またはアドレスを入力</string>
+    <string name="browser_reload">再読み込み</string>
+    <string name="browser_stop">読み込みを停止</string>
+    <string name="browser_forward">進む</string>
+    <string name="browser_home">ホーム</string>
+    <string name="browser_tabs">タブ</string>
+    <plurals name="browser_tabs_count">
+        <item quantity="other">タブ%1$d件</item>
+    </plurals>
+    <string name="browser_new_tab">新しいタブ</string>
+    <string name="browser_close_tab">タブを閉じる</string>
+    <string name="browser_share">共有</string>
+    <string name="browser_find">ページ内を検索</string>
+    <string name="browser_find_hint">ページ内を検索</string>
+    <string name="browser_desktop_site">デスクトップサイト</string>
+    <string name="browser_mobile_site">モバイルサイト</string>
+    <string name="browser_downloads">ダウンロード</string>
+    <string name="browser_open_external">既定のブラウザーで開く</string>
+    <string name="browser_third_party_cookies">サードパーティCookieを許可</string>
+    <string name="browser_error_title">ページを読み込めません</string>
+    <string name="browser_error_message">接続を確認して、もう一度お試しください。</string>
+    <string name="browser_ssl_error">サイトのセキュリティ証明書を確認できませんでした。</string>
+    <string name="browser_renderer_error">ページが予期せず停止しました。もう一度お試しください。</string>
+    <string name="browser_retry">再試行</string>
+    <string name="browser_invalid_address">有効なWebアドレスを入力してください</string>
+    <string name="browser_download_started">ダウンロードを開始しました</string>
+    <string name="browser_download_failed">ダウンロードを開始できませんでした</string>
+    <string name="browser_download_unsupported">このダウンロードはTuxportで保存できません</string>
+    <string name="browser_unsupported_link">このリンクはTuxportで開けません</string>
+    <string name="browser_tab_limit">開けるタブは最大20件です</string>
+    <string name="browser_start_page">新しいタブページ</string>
+    <string name="browser_secure_connection">安全な接続</string>
+    <string name="browser_insecure_connection">暗号化されていません</string>
+    <string name="browser_permission_title">サイトのアクセスを許可しますか？</string>
+    <string name="browser_permission_message">%1$sがカメラ、マイク、または位置情報へのアクセスを求めています。</string>
+    <string name="browser_start_tagline">LinuxターミナルとWebを、ひとつの場所に。</string>
+    <string name="browser_start_search">Webを検索</string>
+    <string name="browser_start_search_action">検索</string>
+    <string name="browser_quick_links">クイックリンク</string>
+    <string name="browser_start_github">GitHub</string>
+    <string name="browser_start_alpine">Alpineドキュメント</string>
+    <string name="browser_start_duckduckgo">DuckDuckGo</string>
+    <string name="browser_start_footer">リンクはTuxport内で開きます。メニューから既定のブラウザーで開けます。</string>
+    <string name="browser_tab_description">%1$s、%2$s</string>
+    <string name="browser_close_tab_description">%1$sを閉じる</string>
 
     <!-- Tabs and terminal controls -->
     <string name="new_tab">新しいタブ</string>
@@ -53,6 +102,9 @@
     <string name="tab_description_status">タブ%1$d：%2$s（%3$s）</string>
     <string name="tab_ended">%1$s（終了）</string>
     <string name="close_tab_description">タブ%1$dを閉じる：%2$s</string>
+
+    <!-- Terminal navigation accessibility -->
+    <string name="tab_current">現在のタブ</string>
 
     <!-- Search -->
     <string name="find">検索</string>

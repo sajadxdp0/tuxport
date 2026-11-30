@@ -18,26 +18,26 @@
 
 ### D2: The list covers the content column including keys and banner
 
-- **What**: The list retains 32 dp rows and a ten-row cap within the combined terminal, extra-key and notification-banner column, suppressing the covered banner accessibility node until close.
-- **Why**: The list must stay directly below the top bar and cover the controls beneath it.
-- **Tradeoffs**: Short viewports can use keys/banner height, longer lists scroll, and covered notification authorization is temporarily unavailable.
+- **What**: The list retains 48 dp rows and a ten-row cap within the combined terminal, extra-key and notification-banner column, suppressing the covered banner accessibility node until close; selected rows publish both selected state and a localized current-tab description.
+- **Why**: The list must stay directly below the top bar, cover the controls beneath it and expose selection without relying on color.
+- **Tradeoffs**: Short viewports can use keys/banner height, longer lists scroll, covered notification authorization is temporarily unavailable, and taller rows show fewer tabs at once.
 - **Watch out**: API 34 checks establish placement and touch routing but not TalkBack speech or frame-by-frame IME clipping.
 - **Source**: 562f2d78, 4918eabc; 39e55b4b
 
 ### D3: Native tooltips label fixed controls and tab titles
 
-- **What**: All five fixed controls and numbered tabs use native tooltipText, with Tab.update refreshing fallback titles and ended markers.
-- **Why**: Symbols need explanations and titles should appear near the tab being inspected.
+- **What**: All five fixed vector controls and numbered tabs use native tooltipText, with Tab.update refreshing fallback titles and ended markers; the shared icon factory also supplies content descriptions and navigation haptics.
+- **Why**: Actions need explanations beyond their icons and titles should appear near the tab being inspected.
 - **Tradeoffs**: Android controls tooltip placement and duration, and both tab views inherit line spacing from the terminal theme.
 - **Watch out**: A theme change can alter label height, and long-title wrapping, edge placement, release behavior, IME overlap and privacy transitions need device verification.
 - **Source**: 655d37ec; 39e55b4b; b5303dd3
 
 ### D4: Selected tabs and the list button share the terminal control palette
 
-- **What**: Apply terminalControlColor to bar labels, the selected indicator, the list button and list rows while keeping progress and status colors.
-- **Why**: Current tabs and the open list need the same visible distinction as active extra keys.
-- **Tradeoffs**: Selected indicators are brighter than progress marks, and list selection still relies on text color.
-- **Watch out**: Check ended-tab fading, wallpaper palettes and small-label readability on devices.
+- **What**: Apply terminalControlColor to vector action tints, tab labels, the selected indicator, the list button and list rows while keeping progress and status colors; current selection also has semantic state rather than color alone.
+- **Why**: Current tabs and the open list need the same visible distinction as active extra keys, including for users who cannot distinguish the colors.
+- **Tradeoffs**: Selected indicators are brighter than progress marks, and vector actions use one shared optical system rather than font glyphs.
+- **Watch out**: Check ended-tab fading, wallpaper palettes, small-label readability and themed-icon/notification rendering on devices.
 - **Source**: 71e94b55
 
 ## Superseded

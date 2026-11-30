@@ -378,8 +378,10 @@ session consuming their state and events (`android/vt`).
   folder pending until complete. The offer's Open launches ACTION_VIEW with a read grant: the
   system installer shows the package only after the user once allows this app as an install
   source, so the manifest declares REQUEST_INSTALL_PACKAGES and Android keeps its switch off by
-  default. A stopped fragment drops the summary updates and the dialogs; the download itself
-  still lands in Downloads, announced by a toast with the application context.
+  default. The running download is held in a companion-level state shared across the settings
+  page's recreations: reentering Settings offers to stop the same one and never starts a second
+  beside it, and a stopped fragment only drops the summary updates and the dialogs; the download
+  itself still lands in Downloads, announced by a toast with the application context.
 - Binding: the fragment's `onStart` starts and binds the service, `onStop` unbinds; once bound it listens,
   renders, shows a pending notice and loads the regular accounts on a background thread, again
   when the kernel is ready; account loads use the application context and a generation to discard
@@ -520,9 +522,6 @@ session consuming their state and events (`android/vt`).
   prompt text are not sanitized.
 - Automatic command titles cover bash and zsh only. Busybox ash has no preexec hook; it still
   needs terminal-side or foreground-process detection to report commands that set no title.
-- `Updater.intoDownloads` deletes the verified package only once the Downloads provider has given
-  a row: a provider that answers no row leaves the 16 MB file in the cache until a later
-  download of the same name replaces it.
 
 - **The rules miss changes that rename nothing in `/etc`.** A shadow or group file edited in place
   (an append, a text editor writing the file itself) changes no entry of `/etc`, a burst of more

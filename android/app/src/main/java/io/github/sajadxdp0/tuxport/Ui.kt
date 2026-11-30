@@ -3,6 +3,7 @@ package io.github.sajadxdp0.tuxport
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -10,7 +11,11 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.TypefaceSpan
+import android.view.HapticFeedbackConstants
 import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
@@ -64,6 +69,29 @@ internal fun Context.themeDrawable(attr: Int): Drawable? {
 
 /** The theme's ripple for something that can be tapped. */
 internal fun View.touchFeedback(): Drawable? = context.themeDrawable(android.R.attr.selectableItemBackground)
+
+/** A terminal action with a 24 dp vector icon, themed tint, ripple and navigation haptic. */
+internal fun Context.terminalIconButton(
+    @DrawableRes icon: Int,
+    @StringRes description: Int,
+    color: Int,
+    onClick: (View) -> Unit,
+) = ImageButton(this).apply {
+    setImageResource(icon)
+    imageTintList = ColorStateList.valueOf(color)
+    contentDescription = getString(description)
+    tooltipText = contentDescription
+    scaleType = ImageView.ScaleType.CENTER_INSIDE
+    val inset = dp(12)
+    setPadding(inset, inset, inset, inset)
+    minimumWidth = 0
+    minimumHeight = 0
+    background = touchFeedback()
+    setOnClickListener {
+        it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        onClick(it)
+    }
+}
 
 /** Opens a system settings action that takes the app's package URI. */
 internal fun Activity.openPackageSettings(action: String) {

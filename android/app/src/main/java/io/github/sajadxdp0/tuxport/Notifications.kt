@@ -345,7 +345,7 @@ internal class Notifications(private val service: TerminalService) {
         val shownTitle = if (privacyEnabled) service.getString(R.string.settings_privacy) else title
         val shownText = if (privacyEnabled) service.getString(R.string.privacy_notification) else text
         return Notification.Builder(service, channel)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_tuxport_prompt)
             .setContentTitle(shownTitle)
             .setContentText(shownText)
             .setStyle(Notification.BigTextStyle().bigText(shownText))

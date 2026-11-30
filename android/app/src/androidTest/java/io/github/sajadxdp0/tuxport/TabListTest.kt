@@ -61,6 +61,7 @@ class TabListTest {
         firstRow.getChildAt(0).performClick()
         assertSame(sessions[1], target.shown)
         assertTrue(firstRow.getChildAt(0).isSelected)
+        assertEquals(context.getString(R.string.tab_current), firstRow.getChildAt(0).stateDescription)
         assertEquals(context.getString(R.string.tab_description, 1, "sh"), firstRow.getChildAt(0).contentDescription)
     }
 
@@ -76,10 +77,10 @@ class TabListTest {
         assertEquals(view.height, list.height)
         assertTrue(list.canScrollVertically(-1))
         val current = list.findViewHolderForAdapterPosition(49)!!.itemView
-        assertEquals(view.dp(32), current.height)
+        assertEquals(view.dp(48), current.height)
         assertTrue(current.bottom <= list.height)
         layout(view, view.dp(480))
-        assertEquals(view.dp(320), list.height)
+        assertEquals(view.dp(480), list.height)
     }
 
     @Test fun openingAndScrollingPreserveTheEditorsFocus() = instrumentation.runOnMainSync {
@@ -96,7 +97,7 @@ class TabListTest {
         view.open(sessions, sessions.last())
         layout(root)
         assertSame("Opening the list must keep the editor as the IME target", editor, root.findFocus())
-        (view.getChildAt(0) as RecyclerView).scrollBy(0, -view.dp(32))
+        (view.getChildAt(0) as RecyclerView).scrollBy(0, -view.dp(48))
         assertSame(editor, root.findFocus())
         view.close()
         assertSame("Dismissing the list must not require reconnecting the editor", editor, root.findFocus())

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -251,10 +250,11 @@ class BrowserTest {
     }
 
     @Test
-    fun webLinksUseABrowsableCustomTabIntent() {
+    fun webLinksOpenInTheInAppBrowser() {
         instrumentation.runOnMainSync {
             var launched: Intent? = null
             val activity = object : Activity() {
+                init { attachBaseContext(context) }
                 override fun startActivity(intent: Intent, options: Bundle?) { launched = intent }
             }
             assertTrue(TerminalLinks(activity) { _, _ -> error("Unexpected link failure") }
@@ -263,7 +263,8 @@ class BrowserTest {
             assertEquals(Intent.ACTION_VIEW, intent.action)
             assertEquals("https://example.com/auth?state=a%2Bb&code=test", intent.dataString)
             assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
-            assertTrue(intent.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+            assertEquals(BrowserActivity::class.java.name, intent.component?.className)
+            assertEquals("https://example.com/auth?state=a%2Bb&code=test", intent.getStringExtra(BrowserActivity.EXTRA_URL))
             val unavailable = object : Activity() {
                 init { attachBaseContext(context) }
                 override fun startActivity(intent: Intent, options: Bundle?) {

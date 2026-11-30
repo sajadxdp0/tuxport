@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!-- The README/website prompt mark, reduced exactly from the 108 dp launcher artwork. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="24dp"
+        android:height="24dp"
+        android:viewportWidth="24"
+        android:viewportHeight="24">
+
+    <path android:pathData="M6,6 L13.75,12.25 L6,18.5"
+          android:strokeColor="@android:color/white"
+          android:strokeWidth="4"
+          android:strokeLineCap="butt"
+          android:strokeLineJoin="miter" />
+    <path android:pathData="M16,16.75 H22.25 V20.25 H16 Z"
+          android:fillColor="@android:color/white" />
+
+</vector>

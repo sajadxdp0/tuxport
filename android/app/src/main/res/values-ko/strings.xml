@@ -17,6 +17,55 @@
     <string name="stopping">서비스 중지 중…</string>
     <string name="start_failed_title">시작할 수 없습니다</string>
     <string name="start_failed">시작할 수 없습니다: %1$s</string>
+    <string name="start_retry">다시 시도</string>
+    <string name="start_failed_hint">연결을 확인하거나 설정을 열어 Linux 시스템을 초기화하세요.</string>
+
+    <!-- In-app browser -->
+    <string name="browser_address_hint">검색 또는 주소 입력</string>
+    <string name="browser_reload">새로고침</string>
+    <string name="browser_stop">로딩 중지</string>
+    <string name="browser_forward">앞으로</string>
+    <string name="browser_home">홈</string>
+    <string name="browser_tabs">탭</string>
+    <plurals name="browser_tabs_count">
+        <item quantity="other">탭 %1$d개</item>
+    </plurals>
+    <string name="browser_new_tab">새 탭</string>
+    <string name="browser_close_tab">탭 닫기</string>
+    <string name="browser_share">공유</string>
+    <string name="browser_find">페이지에서 찾기</string>
+    <string name="browser_find_hint">페이지에서 찾기</string>
+    <string name="browser_desktop_site">데스크톱 사이트</string>
+    <string name="browser_mobile_site">모바일 사이트</string>
+    <string name="browser_downloads">다운로드</string>
+    <string name="browser_open_external">기본 브라우저에서 열기</string>
+    <string name="browser_third_party_cookies">타사 쿠키 허용</string>
+    <string name="browser_error_title">페이지를 로드할 수 없습니다</string>
+    <string name="browser_error_message">연결을 확인하고 다시 시도하세요.</string>
+    <string name="browser_ssl_error">사이트의 보안 인증서를 확인할 수 없습니다.</string>
+    <string name="browser_renderer_error">페이지가 예기치 않게 중지되었습니다. 다시 시도하세요.</string>
+    <string name="browser_retry">다시 시도</string>
+    <string name="browser_invalid_address">유효한 웹 주소를 입력하세요</string>
+    <string name="browser_download_started">다운로드를 시작했습니다</string>
+    <string name="browser_download_failed">다운로드를 시작할 수 없습니다</string>
+    <string name="browser_download_unsupported">이 다운로드는 Tuxport에서 저장할 수 없습니다</string>
+    <string name="browser_unsupported_link">이 링크는 Tuxport에서 열 수 없습니다</string>
+    <string name="browser_tab_limit">최대 20개의 탭을 열 수 있습니다</string>
+    <string name="browser_start_page">새 탭 페이지</string>
+    <string name="browser_secure_connection">안전한 연결</string>
+    <string name="browser_insecure_connection">암호화되지 않음</string>
+    <string name="browser_permission_title">사이트 접근을 허용할까요?</string>
+    <string name="browser_permission_message">%1$s이(가) 카메라, 마이크 또는 위치 정보 접근을 요청합니다.</string>
+    <string name="browser_start_tagline">Linux 터미널과 웹을 한곳에서.</string>
+    <string name="browser_start_search">웹 검색</string>
+    <string name="browser_start_search_action">검색</string>
+    <string name="browser_quick_links">빠른 링크</string>
+    <string name="browser_start_github">GitHub</string>
+    <string name="browser_start_alpine">Alpine 문서</string>
+    <string name="browser_start_duckduckgo">DuckDuckGo</string>
+    <string name="browser_start_footer">링크는 Tuxport 안에서 열립니다. 메뉴에서 기본 브라우저로 열 수 있습니다.</string>
+    <string name="browser_tab_description">%1$s, %2$s</string>
+    <string name="browser_close_tab_description">%1$s 닫기</string>
 
     <!-- Tabs and terminal controls -->
     <string name="new_tab">새 탭</string>
@@ -53,6 +102,9 @@
     <string name="tab_description_status">탭 %1$d: %2$s(%3$s)</string>
     <string name="tab_ended">%1$s(종료됨)</string>
     <string name="close_tab_description">탭 %1$d 닫기: %2$s</string>
+
+    <!-- Terminal navigation accessibility -->
+    <string name="tab_current">현재 탭</string>
 
     <!-- Search -->
     <string name="find">찾기</string>

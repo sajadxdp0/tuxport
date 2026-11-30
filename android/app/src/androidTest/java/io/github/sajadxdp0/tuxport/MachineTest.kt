@@ -398,20 +398,27 @@ class MachineTest {
         fun read(path: String) = String(Native.readFile(store, path)!!)
         fun write(path: String, text: String) = Native.writeFile(store, path, text.toByteArray(), 420 /* 0644 */, true)
         val profile = "/etc/profile.d/tuxport.sh"
+        // Later tests share this store: whatever this one leaves behind must be the app's files
+        val originalProfile = read(profile)
+        val originalMotd = read("/etc/motd")
+        try {
+            write(profile, originalProfile + "\n# a local change\n")
+            write("/etc/motd", "Welcome to Tuxport!\nAlpine Linux 3.24, running on Android.\n\nAn unknown older copy.\n")
+            Rootfs.updateProfile(context)
+            Rootfs.updateMotd(context)
+            assertTrue(read(profile), "The app's mark" in read(profile))
+            assertTrue(read("/etc/motd"), "install the OpenCode CLI" in read("/etc/motd"))
 
-        write(profile, read(profile) + "\n# a local change\n")
-        write("/etc/motd", "Welcome to Tuxport!\nAlpine Linux 3.24, running on Android.\n\nAn unknown older copy.\n")
-        Rootfs.updateProfile(context)
-        Rootfs.updateMotd(context)
-        assertTrue(read(profile), "The app's mark" in read(profile))
-        assertTrue(read("/etc/motd"), "install the OpenCode CLI" in read("/etc/motd"))
-
-        write(profile, "#!/bin/sh\necho mine\n")
-        write("/etc/motd", "My own welcome.\n")
-        Rootfs.updateProfile(context)
-        Rootfs.updateMotd(context)
-        assertEquals("#!/bin/sh\necho mine\n", read(profile))
-        assertEquals("My own welcome.\n", read("/etc/motd"))
+            write(profile, "#!/bin/sh\necho mine\n")
+            write("/etc/motd", "My own welcome.\n")
+            Rootfs.updateProfile(context)
+            Rootfs.updateMotd(context)
+            assertEquals("#!/bin/sh\necho mine\n", read(profile))
+            assertEquals("My own welcome.\n", read("/etc/motd"))
+        } finally {
+            write(profile, originalProfile)
+            write("/etc/motd", originalMotd)
+        }
     }
 
     /**

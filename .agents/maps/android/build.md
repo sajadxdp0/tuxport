@@ -150,16 +150,15 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   `DiagnosticProvider` uses the existing AndroidX FileProvider with manifest path metadata,
   granting only generated archives from `cache/diagnostic-exports`; no new permission or
   dependency is required. Retained diagnostic files use the app's no-backup directory.
-- Launcher, settings, licenses list and license reader activities (the application theme
-  `Theme.Tuxport`, Material 3; the
-  launcher overrides it with `Theme.Tuxport.Terminal`; settings and licenses leave `uiMode` out of
-  their configuration changes; the non-exported reader handles no configuration changes itself),
-  the `specialUse` foreground service with its subtype property, the
-  documents provider, backup turned off (`allowBackup`, `fullBackupContent`, data extraction
-  rules), normal permissions plus `POST_NOTIFICATIONS`, which `MainActivity` and Settings can request at run time,
-  and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for the terminal banner’s user-initiated system dialog.
-  The app requests no storage permission. The debug source set's network security config allows cleartext to
-  127.0.0.1 only (for the download tests).
+- Launcher, settings, licenses list, license reader and the non-exported `BrowserActivity` use
+  `Theme.Tuxport` (Material 3; the launcher overrides it with `Theme.Tuxport.Terminal`). Settings
+  and licenses leave `uiMode` out of their configuration changes; the reader handles no
+  configuration changes itself. BrowserActivity is `singleTask` and restores tab metadata.
+  The `specialUse` foreground service, documents provider, backup exclusions, normal permissions,
+  `POST_NOTIFICATIONS`, browser-only camera/microphone/fine/coarse location permissions and
+  `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` are declared. Runtime browser permissions are requested
+  only after site plus user confirmation. The app requests no storage permission. The debug source
+  set's network security config allows cleartext to 127.0.0.1 only (for download tests).
 
 ### Released sources
 

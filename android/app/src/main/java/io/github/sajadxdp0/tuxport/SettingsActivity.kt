@@ -36,6 +36,8 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /** Material 3 frame for the standard AndroidX settings list. */
@@ -129,15 +131,11 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
     private lateinit var licenses: Preference
     private lateinit var update: Preference
 
-    /** The last release offered, for the cancel question while it downloads. */
-    private var updateVersion = ""
-
-    /** The session of the last update check or download: a result from an older one is dropped. */
+    /** The session of the last update check: a result from an older one is dropped. */
     private var updateSession = 0
-    private var updateDownloading = false
 
-    @Volatile
-    private var updateCancelled = false
+    /** The row has shown a download's progress: it must go back to its idle text when it ends. */
+    private var downloadShown = false
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -273,6 +271,27 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
     override fun onResume() {
         super.onResume()
         updatePermissionActions()
+        updateWatcher = WeakReference(this)
+        showDownloadState()
+    }
+
+    override fun onPause() {
+        if (updateWatcher?.get() === this) updateWatcher = null
+        super.onPause()
+    }
+
+    /** The row shows the running download's progress after this page reappears, else its idle text. */
+    private fun showDownloadState() {
+        val d = updateDownload.get()
+        if (d == null) {
+            if (downloadShown) {
+                downloadShown = false
+                update.setSummary(R.string.update_summary)
+            }
+            return
+        }
+        downloadShown = true
+        update.setSummary(getString(R.string.switch_downloading, d.version, d.done shr 20, d.total shr 20))
     }
 
     private fun updatePermissionActions() {
@@ -687,10 +706,10 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
 
     /** While a package downloads, the row asks whether to stop it; otherwise a check begins. */
     private fun onUpdate() {
-        if (updateDownloading) {
+        updateDownload.get()?.let { d ->
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle(getString(R.string.cancel_download_title, updateVersion))
-                .setPositiveButton(R.string.cancel_download) { _, _ -> updateCancelled = true }
+                .setTitle(getString(R.string.cancel_download_title, d.version))
+                .setPositiveButton(R.string.cancel_download) { _, _ -> d.cancelled = true }
                 .setNegativeButton(R.string.keep_downloading, null)
                 .showPrivate()
             return
@@ -718,7 +737,6 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
             update.setSummary(R.string.update_up_to_date)
             return
         }
-        updateVersion = release.version
         update.setSummary(getString(R.string.update_available, release.version))
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.update_available, release.version))
@@ -730,40 +748,45 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
 
     /**
      * Downloads the package with [Rootfs.fetch] and moves it into the Downloads folder. The row
-     * keeps the download's progress and stays enabled, so tapping it offers to stop the download.
+     * keeps the download's progress and stays enabled, so tapping it offers to stop the download;
+     * the running download is shared across this page's recreations, so reentering Settings sees
+     * the same one and never starts a second beside it.
      */
     private fun downloadUpdate(release: Updater.Release) {
         val owner = requireActivity()
         val context = owner.applicationContext
-        val session = updateSession
-        updateDownloading = true
-        updateCancelled = false
+        val d = UpdateDownload(release.version, release.download.size)
+        // A download from before this page reappeared may still be running: never a second one
+        if (!updateDownload.compareAndSet(null, d)) return
+        downloadShown = true
         val packageFile = File(context.cacheDir, release.name)
         thread(name = "tuxport-update") {
             val result = runCatching {
                 Rootfs.fetch(
-                    release.download, packageFile, { updateCancelled },
+                    release.download, packageFile, { d.cancelled },
                 ) { done, total ->
-                    val text = owner.getString(R.string.switch_downloading, release.version, done shr 20, total shr 20)
-                    owner.runOnUiThread {
-                        if (isAdded && session == updateSession) update.setSummary(text)
-                    }
+                    d.done = done
+                    d.total = total
+                    owner.runOnUiThread { updateWatcher?.get()?.takeIf { it.isAdded }?.showDownloadState() }
                 }
                 Updater.intoDownloads(context, packageFile, release.name)
             }
+            updateDownload.compareAndSet(d, null)
             owner.runOnUiThread {
-                updateDownloading = false
-                if (updateCancelled) {
-                    if (isAdded && session == updateSession) update.setSummary(R.string.update_summary)
-                    return@runOnUiThread
+                // The page shown now may be a different fragment than the one that started the
+                // download; it is told through the same watcher as the progress.
+                val watcher = updateWatcher?.get()?.takeIf { it.isAdded }
+                watcher?.let {
+                    it.downloadShown = false
+                    it.update.setSummary(R.string.update_summary)
                 }
+                if (d.cancelled) return@runOnUiThread
                 // The package reaches the Downloads folder even when this page is gone; say so
                 // wherever the user now is.
                 result.fold(onSuccess = { uri ->
-                    if (isAdded && session == updateSession) offerPackage(uri, release.version)
+                    if (watcher != null) watcher.offerPackage(uri, release.version)
                     else Toast.makeText(context, R.string.update_downloaded_message, Toast.LENGTH_LONG).show()
                 }, onFailure = {
-                    if (isAdded && session == updateSession) update.setSummary(R.string.update_summary)
                     Toast.makeText(context, R.string.update_download_failed, Toast.LENGTH_LONG).show()
                 })
             }
@@ -796,6 +819,21 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
             "https://sajadxdp0.github.io/tuxport/privacy.html"
         private const val RELEASES_URL = "https://github.com/sajadxdp0/tuxport/releases"
         private const val CHOICE_DIALOG = "settings.choice"
+
+        /** The one update download that may run, shared across the settings page's recreations. */
+        private val updateDownload = AtomicReference<UpdateDownload?>(null)
+
+        /** The settings page shown now, told about the running download's progress and end. */
+        @Volatile private var updateWatcher: WeakReference<SettingsFragment>? = null
+
+        /**
+         * The running update download's version, size, progress and cancel flag, read by the
+         * download thread and by whichever settings page is shown.
+         */
+        private class UpdateDownload(val version: String, @Volatile var total: Long) {
+            @Volatile var cancelled = false
+            @Volatile var done = 0L
+        }
 
         /** The cursor shapes offered, in order, and their names. */
         private val CURSOR_STYLES = intArrayOf(VtNative.CURSOR_BLOCK, VtNative.CURSOR_BAR, VtNative.CURSOR_UNDERLINE)

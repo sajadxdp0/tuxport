@@ -235,7 +235,7 @@ fn futex_wake_op(
         _ => None,
     };
     let old = word
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
+        .try_update(Ordering::SeqCst, Ordering::SeqCst, |v| {
             apply(v as i32).map(|n| n as u32)
         })
         .map_err(|_| Errno::ENOSYS)? as i32;

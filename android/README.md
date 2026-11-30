@@ -12,6 +12,10 @@ The Gradle project for the Android shell (design doc §3 and the `android/*` map
   switches the distribution, resets the rootfs, chooses the package mirror, the login
   account and the execution mode (Tier 1 by default; Tier 0 for troubleshooting in both debug
   and release builds).
+  Web links and guest `BROWSER`/`xdg-open` requests open in `BrowserActivity`, a tabbed
+  in-app WebView with an omnibox, find-in-page, desktop mode, downloads, sharing and
+  site-permission prompts. Third-party cookies are off by default; file/content access and
+  mixed content are disabled.
   Each tab runs `assets/login.sh` as root: it picks the
   login account (the first regular user by default), gives a regular user doas or sudo the
   first time it logs in (the doas package from `scripts/fetch-rootfs` is in the assets),

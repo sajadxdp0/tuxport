@@ -18,6 +18,56 @@
     <string name="stopping">Stopping services…</string>
     <string name="start_failed_title">Cannot start</string>
     <string name="start_failed">Cannot start: %1$s</string>
+    <string name="start_retry">Try again</string>
+    <string name="start_failed_hint">Check your connection, or open Settings to reset the Linux system.</string>
+
+    <!-- In-app browser -->
+    <string name="browser_address_hint">Search or enter address</string>
+    <string name="browser_reload">Reload</string>
+    <string name="browser_stop">Stop loading</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_home">Home</string>
+    <string name="browser_tabs">Tabs</string>
+    <plurals name="browser_tabs_count">
+        <item quantity="one">%1$d tab</item>
+        <item quantity="other">%1$d tabs</item>
+    </plurals>
+    <string name="browser_new_tab">New tab</string>
+    <string name="browser_close_tab">Close tab</string>
+    <string name="browser_share">Share</string>
+    <string name="browser_find">Find in page</string>
+    <string name="browser_find_hint">Find in page</string>
+    <string name="browser_desktop_site">Desktop site</string>
+    <string name="browser_mobile_site">Mobile site</string>
+    <string name="browser_downloads">Downloads</string>
+    <string name="browser_open_external">Open in default browser</string>
+    <string name="browser_third_party_cookies">Allow third-party cookies</string>
+    <string name="browser_error_title">Page couldn’t load</string>
+    <string name="browser_error_message">Check your connection and try again.</string>
+    <string name="browser_ssl_error">The site’s security certificate couldn’t be verified.</string>
+    <string name="browser_renderer_error">The page stopped unexpectedly. Try again.</string>
+    <string name="browser_retry">Try again</string>
+    <string name="browser_invalid_address">Enter a valid web address</string>
+    <string name="browser_download_started">Download started</string>
+    <string name="browser_download_failed">Couldn’t start download</string>
+    <string name="browser_download_unsupported">This download can’t be saved by Tuxport</string>
+    <string name="browser_unsupported_link">This link can’t open in Tuxport</string>
+    <string name="browser_tab_limit">You can keep up to 20 tabs open</string>
+    <string name="browser_start_page">New tab page</string>
+    <string name="browser_secure_connection">Secure connection</string>
+    <string name="browser_insecure_connection">Not encrypted</string>
+    <string name="browser_permission_title">Allow site access?</string>
+    <string name="browser_permission_message">%1$s wants access to your camera, microphone, or location.</string>
+    <string name="browser_start_tagline">Your Linux terminal and the web, in one place.</string>
+    <string name="browser_start_search">Search the web</string>
+    <string name="browser_start_search_action">Search</string>
+    <string name="browser_quick_links">Quick links</string>
+    <string name="browser_start_github">GitHub</string>
+    <string name="browser_start_alpine">Alpine docs</string>
+    <string name="browser_start_duckduckgo">DuckDuckGo</string>
+    <string name="browser_start_footer">Links open inside Tuxport. Use the menu to open a page in your default browser.</string>
+    <string name="browser_tab_description">%1$s, %2$s</string>
+    <string name="browser_close_tab_description">Close %1$s</string>
 
     <!-- Tabs and terminal controls -->
     <string name="new_tab">New tab</string>
@@ -55,6 +105,8 @@
     <string name="tab_description_status">Tab %1$d: %2$s (%3$s)</string>
     <string name="tab_ended">%1$s (ended)</string>
     <string name="close_tab_description">Close tab %1$d: %2$s</string>
+    <!-- Terminal navigation accessibility -->
+    <string name="tab_current">Current tab</string>
 
     <!-- Search -->
     <string name="find">Find</string>

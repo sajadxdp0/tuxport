@@ -146,6 +146,8 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
             dismissNotificationPrompt = { dismissPrompt(PREF_DISMISSED_NOTIFICATION_PROMPT) },
             requestBatteryExemption = { BatteryOptimization.requestExemption(this) },
             dismissBatteryPrompt = { dismissPrompt(PREF_DISMISSED_BATTERY_PROMPT) },
+            retryStart = ::retryStart,
+            openSettings = ::openSettings,
         )
         updatePermissionPrompts()
         renderTabs()
@@ -239,7 +241,7 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     override fun onMachineReady(error: String?) {
         val s = service ?: return
         if (error != null) {
-            layout.showStatus(getString(R.string.start_failed, error))
+            layout.showError(getString(R.string.start_failed, error))
             return
         }
         layout.showTerminal()
@@ -340,6 +342,20 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
 
     override fun onExitAll() {
         finish()
+    }
+
+    private fun retryStart() {
+        if (Privacy.locked(this)) return
+        layout.showStatus(getString(R.string.starting))
+        val s = service
+        if (s != null) s.retryStart() else {
+            startService(Intent(this, TerminalService::class.java).setAction(TerminalService.ACTION_RETRY_START))
+        }
+    }
+
+    private fun openSettings() {
+        if (Privacy.locked(this)) return
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     // ---- Clipboard and notices ----
@@ -516,8 +532,8 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     // ---- The menu and closing tabs ----
 
     /**
-     * `⋮`: finding text in the current tab (none: disabled), clearing its screen (also disabled on
-     * the alternate screen, where Ghostty's clear_screen does nothing), resetting the text size
+     * More: finding text in the current tab (none: disabled), clearing its screen (also disabled
+     * on the alternate screen, where Ghostty's clear_screen does nothing), resetting the text size
      * (disabled without a terminal), resetting its terminal (disabled before its shell starts),
      * closing tabs, keeping the screen on, and Settings.
      */
@@ -571,7 +587,7 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     }
 
     /**
-     * `×` and the menu: closes [targets] at once when none is [busy][VtSession.busy] (their shells
+     * Close and the menu: closes [targets] at once when none is [busy][VtSession.busy] (their shells
      * have ended or wait at their prompts), else after asking, as closing hangs a shell up and with
      * it, usually, the programs it runs. A shell without prompt marks always counts as busy.
      */
@@ -790,7 +806,7 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
         override fun onLink(uri: String) = links.open(uri)
     }
 
-    /** Taps on the tab bar: a tab, `⧉`, `×`, `+`, Import and `⋮`. */
+    /** Taps on the tab bar: a tab, Tab list, Close, New tab, Import and More. */
     private inner class Bar : TabBarView.Target {
         override fun listTabs() = toggleTabList()
 

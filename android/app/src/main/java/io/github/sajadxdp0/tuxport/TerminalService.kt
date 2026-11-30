@@ -469,7 +469,7 @@ class TerminalService : Service() {
         val privacyEnabled = Settings.privacyMode(this)
         val text = if (!privacyEnabled && error != null) error else getString(runPolicy.label)
         val builder = Notification.Builder(this, Notifications.SESSIONS_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_tuxport_prompt)
             .setContentTitle(if (privacyEnabled) getString(R.string.settings_privacy) else state)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
@@ -735,8 +735,16 @@ class TerminalService : Service() {
             ACTION_TOGGLE_KEEP_AWAKE -> setRunPolicy(Settings.nextRunPolicy(this))
             // Legacy report PendingIntents still pass through the clipboard privacy check.
             Notifications.ACTION_COPY_REPORT -> notifications.copyReport(intent)
+            ACTION_RETRY_START -> retryStart()
         }
         return START_NOT_STICKY
+    }
+
+    /** Retries a failed start from the terminal's recovery screen; main thread only. */
+    fun retryStart() {
+        if (machine == 0L && startError != null && !starting && !transitioning && !exiting) {
+            startOrImport()
+        }
     }
 
     override fun onBind(intent: Intent): IBinder = binder
@@ -1320,6 +1328,7 @@ class TerminalService : Service() {
         private const val ACTION_EXIT_ALL = "io.github.sajadxdp0.tuxport.EXIT_ALL"
         private const val ACTION_CANCEL_SWITCH = "io.github.sajadxdp0.tuxport.CANCEL_SWITCH"
         private const val ACTION_TOGGLE_KEEP_AWAKE = "io.github.sajadxdp0.tuxport.TOGGLE_KEEP_AWAKE"
+        const val ACTION_RETRY_START = "io.github.sajadxdp0.tuxport.RETRY_START"
         private const val WAKE_LOCK_TAG = "tuxport:keep-awake"
         private const val TRIM_DELAY_MS = 60_000L
         private const val SAVE_MS = 60_000L
