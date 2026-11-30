@@ -237,12 +237,7 @@ fn futex_wake_op(
     let mut old = word.load(Ordering::SeqCst);
     let old = loop {
         let new = apply(old as i32).ok_or(Errno::ENOSYS)? as u32;
-        match word.compare_exchange_weak(
-            old,
-            new,
-            Ordering::SeqCst,
-            Ordering::SeqCst,
-        ) {
+        match word.compare_exchange_weak(old, new, Ordering::SeqCst, Ordering::SeqCst) {
             Ok(_) => break old as i32,
             Err(actual) => old = actual,
         }

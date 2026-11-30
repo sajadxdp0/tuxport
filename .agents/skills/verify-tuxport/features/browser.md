@@ -48,7 +48,7 @@ adb -s "$serial" reverse --remove tcp:8765
 Focused deterministic check:
 
 ```sh
-ANDROID_SERIAL=emulator-5560 ./gradlew -p android connectedDebugAndroidTest \
+ANDROID_SERIAL=emulator-5560 android/gradlew -p android connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=io.github.sajadxdp0.tuxport.BrowserInputTest
 ```
 

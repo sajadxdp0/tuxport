@@ -24,9 +24,9 @@ not a guessed screen coordinate.
 Focused instrumentation checks:
 
 ```sh
-ANDROID_SERIAL=emulator-5560 ./gradlew -p android connectedDebugAndroidTest \
+ANDROID_SERIAL=emulator-5560 android/gradlew -p android connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=io.github.sajadxdp0.tuxport.TerminalChromeTest
-ANDROID_SERIAL=emulator-5560 ./gradlew -p android connectedDebugAndroidTest \
+ANDROID_SERIAL=emulator-5560 android/gradlew -p android connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=io.github.sajadxdp0.tuxport.TabListTest
 ```
 

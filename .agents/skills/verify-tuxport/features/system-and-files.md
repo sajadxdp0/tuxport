@@ -24,7 +24,7 @@ store and provider behavior; the explicit Settings and Android picker journey st
 screen capture when those surfaces change.
 
 ```sh
-ANDROID_SERIAL=emulator-5560 ./gradlew -p android connectedDebugAndroidTest \
+ANDROID_SERIAL=emulator-5560 android/gradlew -p android connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=io.github.sajadxdp0.tuxport.MachineTest
 ```
 
