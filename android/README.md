@@ -51,7 +51,9 @@ zig.path=/opt/homebrew/bin/zig
 Both APKs build `libtuxport.so` for `arm64-v8a`. Debug uses Cargo's `release` profile to keep
 the interpreter fast. Release uses `android-release` for cross-crate LTO and a smaller library.
 
-The release APK uses R8 and resource shrinking and is signed with the local debug key.
+The release APK uses R8 and resource shrinking. With `signing.*` entries in the ignored
+`local.properties`, Gradle uses the configured release key; without them, it falls back to
+the debug key.
 `app/proguard-rules.pro` preserves JNI methods and the `VtSession.on*` callbacks Rust looks up
 by name. Archive `app/build/outputs/mapping/release/mapping.txt` with its APK to decode stack traces.
 
