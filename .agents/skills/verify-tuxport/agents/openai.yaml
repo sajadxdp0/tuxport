@@ -1,0 +1,3 @@
+interface:
+  display_name: "Verify Tuxport"
+  short_description: "Drive Tuxport on an isolated Android emulator"

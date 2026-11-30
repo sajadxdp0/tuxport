@@ -48,6 +48,9 @@ zig.path=/opt/homebrew/bin/zig
 ./gradlew assembleRelease              # build app/build/outputs/apk/release/app-release.apk
 ```
 
+The isolated emulator verification workflow and feature journeys are documented in
+[`.agents/skills/verify-tuxport/SKILL.md`](../.agents/skills/verify-tuxport/SKILL.md).
+
 Both APKs build `libtuxport.so` for `arm64-v8a`. Debug uses Cargo's `release` profile to keep
 the interpreter fast. Release uses `android-release` for cross-crate LTO and a smaller library.
 
