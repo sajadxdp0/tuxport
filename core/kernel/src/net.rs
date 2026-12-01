@@ -3,10 +3,10 @@
 //! - TCP and UDP passthrough: a guest socket holds a nonblocking host socket, and addresses and
 //!   options are passed through byte for byte. The guest's `SOCK_RAW + IPPROTO_ICMP` becomes a
 //!   host ping socket.
-//! - DNS stub: the guest's `/etc/resolv.conf` points at `127.0.0.53`. UDP datagrams sent to
-//!   `127.0.0.53:53` do not go through the host network but to the host's resolver
-//!   ([`tuxport_hal::net::dns_query`]), and the answer is put into this socket's own queue, as if
-//!   received from `127.0.0.53:53`.
+//! - DNS stub: most guest `/etc/resolv.conf` files point at `127.0.0.53`; Android Bionic ignores
+//!   that file and defaults to unspecified name servers (`0.0.0.0` and `::`). All of these are
+//!   routed to the host resolver ([`tuxport_hal::net::dns_query`]), and the answer is put into the
+//!   socket's own queue, as if received from the requested name server.
 //! - `NETLINK_ROUTE`: queries for interfaces, addresses, routes and rules are answered in process
 //!   (getifaddrs, `ip addr`, `ip route`, `ip rule`; routes are in [`crate::route`]); the neighbour
 //!   table is always empty.
@@ -264,15 +264,17 @@ impl Drop for InetSocket {
 /// The IPv4 address of the DNS stub, 127.0.0.53.
 const STUB_V4: [u8; 4] = [127, 0, 0, 53];
 
-/// Whether an address is that of the DNS stub (`127.0.0.53:53`, or its IPv4-mapped IPv6 address).
+/// Whether an address is the DNS stub: `127.0.0.53:53` (and its mapped IPv6 address), or Android
+/// Bionic's unspecified default name servers (`0.0.0.0:53` and `[::]:53`).
 pub fn is_stub(addr: &[u8]) -> bool {
     if addr.len() < 8 || addr[2..4] != 53u16.to_be_bytes() {
         return false;
     }
     match u16::from_le_bytes([addr[0], addr[1]]) as i32 {
-        AF_INET => addr[4..8] == STUB_V4,
+        AF_INET => addr[4..8] == STUB_V4 || addr[4..8] == [0; 4],
         AF_INET6 if addr.len() >= 24 => {
-            addr[8..18] == [0; 10] && addr[18..20] == [0xff, 0xff] && addr[20..24] == STUB_V4
+            (addr[8..18] == [0; 10] && addr[18..20] == [0xff; 2] && addr[20..24] == STUB_V4)
+                || addr[8..24] == [0; 16]
         }
         _ => false,
     }
@@ -2516,6 +2518,12 @@ mod tests {
     fn recognizes_the_dns_stub() {
         assert!(is_stub(&stub_addr(AF_INET)));
         assert!(is_stub(&stub_addr(AF_INET6)));
+        assert!(is_stub(&tuxport_hal::net::sockaddr(
+            "0.0.0.0:53".parse().unwrap()
+        )));
+        assert!(is_stub(&tuxport_hal::net::sockaddr(
+            "[::]:53".parse().unwrap()
+        )));
         let other = tuxport_hal::net::sockaddr("127.0.0.53:54".parse().unwrap());
         assert!(!is_stub(&other));
         let fail = servfail(&[0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]);

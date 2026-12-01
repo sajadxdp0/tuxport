@@ -3432,6 +3432,9 @@ fn ensure_resolv_conf(store: &Store) -> Result<(), Errno> {
     let Some(etc) = store.lookup(ROOT, b"etc")? else {
         return Ok(());
     };
+    if store.kind(etc)? == mode::S_IFLNK {
+        return Ok(());
+    }
     if store.lookup(etc, b"resolv.conf")?.is_some() {
         return Ok(());
     }

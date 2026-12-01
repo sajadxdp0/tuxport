@@ -7,3 +7,4 @@ and evidence rules in [`../SKILL.md`](../SKILL.md).
 - [Manage terminal tabs and find output](tabs-and-search.md)
 - [Open web pages in Tuxport](browser.md)
 - [Manage the Linux system and file access](system-and-files.md)
+- [Install Termux packages](termux-packages.md)

@@ -28,6 +28,11 @@ internal object Native {
     @Throws(IOException::class)
     external fun importRootfs(store: String, tarball: String)
 
+    /** Imports the verified Termux bootstrap ZIP into the inode store. */
+    @JvmStatic
+    @Throws(IOException::class)
+    external fun importTermuxBootstrap(store: String, archive: String)
+
     /**
      * Writes store [store] to disk (with its whole filesystem): after an import and writing the
      * configuration, before renaming it into place.

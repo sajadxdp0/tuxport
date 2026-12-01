@@ -548,14 +548,18 @@ class TerminalService : Service() {
         val tier = tier
         thread(name = "tuxport-start") {
             var bridge: BrowserBridge? = null
+            val activeDistro = distro ?: Rootfs.installed(this) ?: Rootfs.Distro.ALPINE
             val result = runCatching {
                 if (distro != null) {
                     Rootfs.prepare(this, distro, progress = { done, total ->
                         val text = getString(R.string.downloading, distro.label, done shr 20, total shr 20)
                         main.post { preparing(text) }
                     })
-                    mirrorThread = thread(name = "tuxport-mirrors") { Rootfs.chooseMirror(this, distro) }
+                    if (distro.mirrors.isNotEmpty()) {
+                        mirrorThread = thread(name = "tuxport-mirrors") { Rootfs.chooseMirror(this, distro) }
+                    }
                 }
+                if (activeDistro == Rootfs.Distro.TERMUX) Rootfs.ensureTermuxRuntime(this)
                 Rootfs.ensureNetworkConfig(this)
                 Rootfs.ensureContainersConfig(this)
                 Rootfs.ensureLoginTools(this)
@@ -563,7 +567,7 @@ class TerminalService : Service() {
                     machine != 0L && !destroyed && listeners.any { it.onOpenUrl(url) }
                 }
                 bridge = browser
-                Rootfs.ensureBrowser(this, browser.configuration)
+                Rootfs.ensureBrowser(this, browser.configuration, distro = activeDistro)
                 Rootfs.updateProfile(this)
                 Rootfs.updateMotd(this)
                 // The kernel must be the only user of the store when it opens it (a separate

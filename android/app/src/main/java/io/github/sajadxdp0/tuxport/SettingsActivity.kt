@@ -637,7 +637,7 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
                 .showPrivate()
             return
         }
-        val distros = Rootfs.Distro.entries
+        val distros = Rootfs.availableDistros(requireContext())
         val installed = Rootfs.installed(requireContext())
         val labels = distros.map { it.label }
         MaterialAlertDialogBuilder(requireContext())

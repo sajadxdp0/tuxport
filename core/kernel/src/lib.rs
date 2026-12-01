@@ -90,6 +90,19 @@ pub fn import_rootfs(store: &Path, tarball: &Path) -> Result<ImportReport, Errno
     .unwrap_or(Err(Errno::EIO))
 }
 
+/// Imports the pinned Termux bootstrap ZIP into the inode store.
+pub fn import_termux_bootstrap(store: &Path, archive: &Path) -> Result<ImportReport, Errno> {
+    bug::host_call("import_termux_bootstrap", || {
+        let file = std::fs::File::open(archive)
+            .map_err(|e| Errno(e.raw_os_error().unwrap_or(Errno::EIO.0)))?;
+        let store = Store::create(store)?;
+        let report = vfs::import::import_termux_zip(&store, std::io::BufReader::new(file))?;
+        vfs::dev::ensure_dev_nodes(&store)?;
+        Ok(report)
+    })
+    .unwrap_or(Err(Errno::EIO))
+}
+
 /// Writes the inode store in host directory `store` (along with the whole host filesystem it is on)
 /// to disk: after importing the rootfs and writing the configuration, before renaming it into place
 /// (the android/setup map). Otherwise after a power loss the store could be there while its objects

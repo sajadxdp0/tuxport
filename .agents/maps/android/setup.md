@@ -5,15 +5,15 @@
 >
 > Verified: 2026-11-15 (full mapping: 4 research concerns; 12 claims checked by an independent verifier — 8 confirmed and 4 qualified below)
 >
-> Maintained: 2026-11-18 (targeted verification only since the full mapping; latest change: localized privacy-policy entry in Settings About using the shared web-link action)
+> Maintained: 2026-12-01 (Termux bootstrap ZIP, Bionic integration and package flow added)
 
 ## Responsibilities
 
 `android/setup` provides the guest system and its account setup:
 
-- the distributions (Alpine from the APK, Debian downloaded), downloading and verifying tarballs,
-  importing them into a new store, and writing first-boot configuration, which on Alpine makes
-  bash, bundled with the app, the login shell;
+- the distributions (Alpine from the APK, Debian and Termux downloaded when selected), verifying
+  their archives, importing each into a new store and writing first-boot configuration; Alpine
+  configures the bundled bash, and Termux configures its package account and runtime;
 - files refreshed before every kernel start (network interfaces, rootless podman's network, the
   bundled doas package, the profile script and the files of ash's, bash's and zsh's prompt marks for the
   terminal's shell integration), the osclock script run before boot and the boot log's failed services;
@@ -39,17 +39,14 @@ session consuming their state and events (`android/vt`).
 
 ## Key types
 
-- `Rootfs` — object: `Distro` (`ALPINE`, `DEBIAN`: label, download, mirrors, probe path),
-  `Download` (urls, sha256, size), `Cancelled` and the private `Oversize` (both `IOException`s),
-  `Account` (name, uid, gid, home from `/etc/passwd`), `access` (a `ReentrantReadWriteLock`).
-  - `ALPINE`: labelled with the branch the APK bundles (`BuildConfig.ALPINE_BRANCH`); no download;
-    mirrors are URLs ending in `/alpine` (dl-cdn, Tsinghua, USTC, Aliyun), probed at the branch's
-    `main/aarch64/APKINDEX.tar.gz`.
-  - `DEBIAN`: "Debian 13"; one pinned GitHub URL (debuerreotype's `debian:trixie`) with fixed
-    length and sha256; mirrors are host names (deb.debian.org, Tsinghua, USTC, Aliyun), probed at
-    `debian/dists/trixie/InRelease` over https.
-  - The first mirror of each list is the official one: the import writes it, and probing falls
-    back to it.
+- `Rootfs` — object: `Distro` (`ALPINE`, `DEBIAN`, `TERMUX`: label, download, mirrors and probe),
+  `Download` (urls, sha256, size), `Cancelled`, private `Oversize` and `Account` (name, uid, gid,
+  home from `/etc/passwd`), plus the store lock.
+  - `ALPINE`: bundled branch, no download; Alpine mirrors are URLs ending in `/alpine`.
+  - `DEBIAN`: pinned Debian 13 tarball; mirror hosts are probed over HTTPS.
+  - `TERMUX`: pinned official ARM64 bootstrap ZIP; no mirror probe, packages come from the
+    official Termux apt repository. The imported prefix is `/data/data/com.termux/files/usr`.
+  - The first mirror of Alpine and Debian is official; probing falls back to it.
 - Preferences: file `rootfs`, owned here (`distro`); the `settings`
   file is android/service's `Settings` (`tier`, default 1 in all builds; `login`, `run_policy`, `idle_policy`,
   `file_access`, `fill_wide`, `cursor_style`, `cursor_blink`, `volume_keys_switch_tabs`, `show_tab_list`),
@@ -85,21 +82,22 @@ session consuming their state and events (`android/vt`).
 
 ## Public entry points
 
-- `Rootfs.prepare(distro)` (with an optional store, used by the instrumentation tests), `download`,
-  `fetch`, `isReady`, `installed`, `importing`, `store`, `reset`, `access`.
-- Before every start: `ensureNetworkConfig`, `ensureContainersConfig`, `ensureLoginTools`, `ensureBrowser`,
-  `updateProfile`; around boot: `PREFER_OSCLOCK`, `failedServices`.
-- Mirrors: `chooseMirror`, `useMirror`.
-- Accounts: `loginAccount`, `regularAccounts`, `dirsChanged` (with `REFRESH_RULES`).
-- `scripts/fetch-rootfs [outdir]` (build-time download of the Alpine minirootfs and the bundled
-  packages into `target/rootfs` by default; prints each package's path, then the tarball's last).
-- `login.sh` arguments: login setting (`auto`, `root` or an account name) and an optional start
-  directory; or `--refresh-rules`.
-- `SettingsActivity`, opened from the terminal's ⋮ menu (not exported).
+- `Rootfs.prepare(distro)` (with an optional store), `download`, `fetch`, `isReady`, `installed`,
+  `importing`, `store`, `reset`, `access`; JNI imports tar.gz archives or the Termux ZIP.
+- Before every start: `ensureNetworkConfig`, `ensureContainersConfig`, `ensureLoginTools`,
+  `ensureBrowser`, `updateProfile`, and the Termux Bionic runtime; around boot: `PREFER_OSCLOCK`,
+  `failedServices`.
+- Mirrors: `chooseMirror`, `useMirror` (Alpine/Debian only).
+- Accounts: `loginAccount`, `regularAccounts`, `dirsChanged`.
+- `scripts/fetch-rootfs [outdir]` provisions the bundled Alpine assets.
+- `login.sh` arguments: login setting (`auto`, `root` or an account name), an optional directory,
+  or `--refresh-rules`.
+- `SettingsActivity`, opened from the terminal's ⋮ menu (not exported), exposes Termux only when
+  the host provides an ARM64 Android linker.
 
 ## Data flow / lifecycle
 
-### Tarballs
+### Archives
 
 - Alpine: `scripts/fetch-rootfs` downloads the bundled packages from the branch's `main`
   repository (doas, and bash with readline, libncursesw and ncurses-terminfo-base, each checked by
@@ -133,11 +131,12 @@ session consuming their state and events (`android/vt`).
 - `prepare` (does nothing for a ready store, one whose `meta.db` exists):
   1. for the app's store, commit the distro it imports (`distro`), the only record;
   2. delete `<store>.tmp`;
-  3. get the tarball into the cache: Alpine's asset copied over it, unchecked; others through
-     `download`;
-  4. import into `<store>.tmp` (`Native.importRootfs`) and `configure` it;
+  3. get the archive into the cache: Alpine's asset is copied; Debian and Termux downloads are
+     length- and SHA-256-verified;
+  4. import into `<store>.tmp` (`Native.importRootfs` or `Native.importTermuxBootstrap`) and
+     configure it;
   5. sync the store (`syncfs`), rename it to the real store, fsync `files/` (a failure only
-     logged) and only then delete the tarball.
+     logged) and only then delete the cached archive.
 - `installed` is the recorded distro of a ready store (Alpine when there is no record); while
   there is no store, `importing` names the distro an import was last started for (Alpine when
   there is none), which the service imports at the next launch. `reset` deletes `rootfs.tmp` and
@@ -161,6 +160,19 @@ session consuming their state and events (`android/vt`).
     staged in `/var/cache/tuxport/procps/` by `cachePackages`, also used for bash and bubblewrap
     with libcap2 (`/var/cache/tuxport/bubblewrap/`). Existing stores receive neither new bundle;
   - Debian: `hosts` and `resolv.conf` (the DNS stub) always.
+
+
+### Termux package environment
+
+- The ZIP importer rejects absolute paths, NUL bytes and `..`; it imports files beneath the
+  Termux prefix with uid/gid 1000, applies `SYMLINKS.txt` inside the store, and creates root
+  symlinks, `/root`, the Termux home/cache directories and account files.
+- `Native.readFile`/`writeFile` do not follow symlinks, so host configuration maps `/etc`, `/usr`,
+  `/bin`, `/lib`, `/var`, `/tmp` and `/home` to physical store paths. Kernel resolver setup leaves
+  a symlinked `/etc` alone; Termux receives its DNS stub file in the prefix.
+- `ensureTermuxRuntime` copies ARM64 Bionic linker/library files from Android and marks them with
+  the OS build fingerprint. The login script runs the bootstrap second stage as uid 1000, then
+  launches the `termux` account with `setpriv`; `pkg` runs as that user and refuses root.
 
 ### Before every start and boot
 
