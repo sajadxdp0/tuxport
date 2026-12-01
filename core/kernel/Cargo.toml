@@ -14,6 +14,7 @@ flate2.workspace = true
 libc.workspace = true
 rusqlite.workspace = true
 tar.workspace = true
+zip.workspace = true
 
 [features]
 # Test hooks (src/bug.rs), compiled into release builds too: the Android debug app uses them to

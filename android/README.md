@@ -6,12 +6,13 @@ The Gradle project for the Android shell (design doc §3 and the `android/*` map
   owns the guest kernel and the terminal sessions; `MainActivity` shows them with tabs
   and a row of extra keys. The terminal emulator is libghostty-vt from Ghostty, linked into
   `libtuxport.so` (`hosts/android/src/vt.c`, `vt.rs`), and drawn by `VtView` with the bundled
-  JetBrains Mono font. `Rootfs` imports Alpine from the APK assets on first launch,
-  picks the fastest mirror, and can replace it with Debian (downloaded and checked
-  against a pinned sha256 digest). `SettingsActivity`, opened from the tab bar's menu,
-  switches the distribution, resets the rootfs, chooses the package mirror, the login
-  account and the execution mode (Tier 1 by default; Tier 0 for troubleshooting in both debug
-  and release builds).
+  JetBrains Mono font. `Rootfs` imports Alpine from the APK on first launch,
+  and can download pinned Debian or Termux archives when selected. Termux
+  uses the official ARM64 bootstrap, Android's Bionic runtime and the `pkg`
+  package manager. `SettingsActivity`, opened from the tab bar's menu,
+  switches the distribution, resets the rootfs, chooses the login account and
+  the execution mode (Tier 1 by default; Tier 0 for troubleshooting in both
+  debug and release builds).
   Web links and guest `BROWSER`/`xdg-open` requests open in `BrowserActivity`, a tabbed
   in-app WebView with an omnibox, find-in-page, desktop mode, downloads, sharing and
   site-permission prompts. Third-party cookies are off by default; file/content access and
@@ -60,17 +61,27 @@ the debug key.
 `app/proguard-rules.pro` preserves JNI methods and the `VtSession.on*` callbacks Rust looks up
 by name. Archive `app/build/outputs/mapping/release/mapping.txt` with its APK to decode stack traces.
 
-Run the instrumentation tests on both a 4K-page
+Run instrumentation tests on both a 4K-page
 and a 16K-page system image. `downloadedDistributionsRun` downloads Debian
-(about 50 MB) and the browser bridge test installs tmux/screen in a separate temporary store. Both require
-`-Pandroid.testInstrumentationRunnerArguments.network=true`. An emulator started
-with `-http-proxy` sends connections to 127.0.0.1 to the proxy too, which breaks
-`downloadsResumeWhereTheyBrokeOff`. Setting the system proxy instead
-(`adb shell settings put global http_proxy 10.0.2.2:<port>`) only affects the app's own
-HTTP downloads and leaves 127.0.0.1 alone; clear it afterwards with
-`adb shell settings put global http_proxy :0`. Deleting the setting instead leaves
-`global_http_proxy_host` and `global_http_proxy_port` behind, and the proxy stays in effect
-(with an empty exclusion list, so 127.0.0.1 goes to the proxy too) until the next reboot.
+(about 50 MB), and `termuxPkgInstallsExecutablePackages` installs and runs
+the Termux `hello` package. It needs `network=true`, `termux=true` and native ARM64 Android.
+The API 36 x86_64 AVD's `libndk_translation` aborts during the package-index update even
+with 8 GB RAM; use native ARM64 hardware for this journey. The browser bridge test installs
+tmux/screen in a separate temporary store. Network-dependent tests require
+`-Pandroid.testInstrumentationRunnerArguments.network=true`. An emulator
+started with `-http-proxy` sends connections to 127.0.0.1 to the proxy too,
+which breaks `downloadsResumeWhereTheyBrokeOff`. Setting the system proxy
+instead (`adb shell settings put global http_proxy 10.0.2.2:<port>`) only
+affects the app's own HTTP downloads and leaves 127.0.0.1 alone; clear it
+afterwards with `adb shell settings put global http_proxy :0`. Deleting the
+setting instead leaves `global_http_proxy_host` and `global_http_proxy_port`
+behind, and the proxy stays in effect (with an empty exclusion list, so
+127.0.0.1 goes to the proxy too) until the next reboot.
+
+On an x86_64 AVD, stage ARM64 Bionic files from a matching Android 16 ARM64 device. The
+fixture's linker configuration comes from the test AVD, and its system `libc++.so` must
+match `liblog.so`. This fixture does not work around the translation crash above; a native
+ARM64 target is required for the full package-install test.
 
 ## Open source licenses
 

@@ -1005,6 +1005,46 @@ class MachineTest {
     }
 
     /**
+     * Imports the pinned Termux bootstrap, configures Android Bionic, then uses `pkg` to install
+     * and run a real package. Requires network=true, termux=true and an ARM64 Bionic fixture
+     * under the app's private files directory on x86_64 AVDs.
+     */
+    @Test
+    fun termuxPkgInstallsExecutablePackages() {
+        val arguments = InstrumentationRegistry.getArguments()
+        assumeTrue(arguments.getString("network") == "true")
+        assumeTrue(arguments.getString("termux") == "true")
+        val runtimeRoot = File(context.filesDir, "termux-bionic").takeIf { it.isDirectory } ?: File("/")
+
+        val store = File(context.cacheDir, "store-termux-test")
+        store.deleteRecursively()
+        var machine = 0L
+        try {
+            Rootfs.prepare(context, Rootfs.Distro.TERMUX, store = store)
+            Rootfs.ensureTermuxRuntime(context, store.path, runtimeRoot)
+            machine = Native.start(store.path, 1)
+            val output = login(
+                machine,
+                "id; printf 'PREFIX=%s\\n' \"\$PREFIX\"; " +
+                    "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg help; " +
+                    "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg update -y && " +
+                    "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg install -y hello && hello\nexit\n",
+                account = "termux",
+            )
+            assertTrue(output, output.contains("uid=1000"))
+            assertTrue(output, output.contains("PREFIX=/data/data/com.termux/files/usr"))
+            assertTrue(output, output.contains("Usage: pkg"))
+            assertTrue(output, output.contains("Working with packages:"))
+            assertTrue(output, output.contains("pkg search <package>"))
+            assertTrue(output, output.contains("pkg help"))
+            assertTrue(output, output.contains("Hello, world!"))
+        } finally {
+            if (machine != 0L) Native.stop(machine)
+            store.deleteRecursively()
+        }
+    }
+
+    /**
      * The fastest mirror goes into the sources only while they are still exactly what the import
      * wrote: also while the kernel runs, and the guest sees it at once. Sources already switched,
      * edited by the user or deleted are left alone.

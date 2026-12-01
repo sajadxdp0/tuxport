@@ -95,6 +95,10 @@ debug variant, manifest and network-security configuration belong to `android/bu
   Only `downloadedDistributionsRun` (about 50 MB of Debian, its own store) downloads
   from the internet, behind the `network=true` argument; `routesComeFromLinkProperties` has no
   gate but fails without a default network with an IPv4 gateway.
+- `MachineTest.termuxPkgInstallsExecutablePackages` imports the pinned Termux ZIP into a separate
+  store, installs the host Bionic runtime, logs in as uid 1000, then runs `pkg update`,
+  `pkg install hello` and the installed executable. It requires `network=true`, `termux=true`,
+  and an ARM64 Bionic fixture on x86_64 AVDs.
 - The hooks need the debug variant (`test-hooks`) and `TUXPORT_TEST_HOOKS=1`, which the tests set
   and never unset. The KDoc and README ask for runs on 4 KB and 16 KB-page arm64 emulators; CI does
   not run the tests (they need KVM). Nothing here covers `Native.bklStall` (the stall itself is

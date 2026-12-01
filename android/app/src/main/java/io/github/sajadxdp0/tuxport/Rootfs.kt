@@ -2,6 +2,7 @@ package io.github.sajadxdp0.tuxport
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -13,7 +14,9 @@ import io.github.sajadxdp0.tuxport.Rootfs.UNMARKED_PROFILE
 import io.github.sajadxdp0.tuxport.Rootfs.configure
 import io.github.sajadxdp0.tuxport.Rootfs.fetch
 import io.github.sajadxdp0.tuxport.Rootfs.writeProfile
+import java.io.DataInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -25,26 +28,57 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.write
 
 /**
- * Importing and configuring the rootfs (the android/setup map): the first run imports the Alpine in
- * the APK, and Settings can switch to Debian (downloaded only when chosen; the version and sha256
- * are fixed here, and as with `scripts/fetch-rootfs` only a tarball whose digest matches is
- * accepted). After the import the configuration files are written, mirror speeds are probed in the
- * background, and the fastest one is written into the package manager's sources, once: from then on
- * the sources are the user's to edit.
+ * Importing and configuring the rootfs (the android/setup map): Alpine ships in the APK; Settings
+ * can download pinned Debian or Termux archives only when selected. The downloaded archive's size
+ * and sha256 are fixed here. After import, configuration is written and Alpine/Debian mirrors are
+ * probed in the background; Termux uses its own official package repository.
  */
 internal object Rootfs {
     private const val TAG = "Rootfs"
 
     /**
-     * A tarball to download: `urls` are several sources of the same file; the digest is fixed, so
+     * An archive to download: `urls` are several sources of the same file; the digest is fixed, so
      * any of them is equally trustworthy.
      */
     data class Download(val urls: List<String>, val sha256: String, val size: Long)
+    @SuppressLint("SdCardPath") // This is the guest Termux prefix, not Android app storage.
+    private const val TERMUX_FILES = "/data/data/com.termux/files"
+    private const val TERMUX_PREFIX = "$TERMUX_FILES/usr"
+    private const val TERMUX_MAIN_MIRROR = "https://packages-cf.termux.dev/apt/termux-main/"
+    private const val TERMUX_UID = 1000
+    private const val TERMUX_RUNTIME_MARKER = "$TERMUX_FILES/.tuxport-bionic-runtime"
+    private const val TERMUX_RUNTIME_VERSION = "2"
+
+    private data class RuntimeFile(
+        val source: String,
+        val destination: String,
+        val mode: Int,
+        val required: Boolean = true,
+    )
+
+    private val TERMUX_RUNTIME_FILES = listOf(
+        RuntimeFile("apex/com.android.runtime/bin/linker64", "/system/bin/linker64", 493),
+        RuntimeFile("apex/com.android.runtime/bin/linker64", "/apex/com.android.runtime/bin/linker64", 493),
+        RuntimeFile("apex/com.android.runtime/lib64/bionic/libc.so", "/apex/com.android.runtime/lib64/bionic/libc.so", 420),
+        RuntimeFile("apex/com.android.runtime/lib64/bionic/libdl.so", "/apex/com.android.runtime/lib64/bionic/libdl.so", 420),
+        RuntimeFile("apex/com.android.runtime/lib64/bionic/libm.so", "/apex/com.android.runtime/lib64/bionic/libm.so", 420),
+        RuntimeFile("apex/com.android.runtime/lib64/bionic/libc.so", "/system/lib64/libc.so", 420),
+        RuntimeFile("apex/com.android.runtime/lib64/bionic/libdl.so", "/system/lib64/libdl.so", 420),
+        RuntimeFile("apex/com.android.runtime/lib64/bionic/libm.so", "/system/lib64/libm.so", 420),
+        RuntimeFile("system/lib64/liblog.so", "/system/lib64/liblog.so", 420),
+        RuntimeFile("system/lib64/libc++.so", "/system/lib64/libc++.so", 420),
+        RuntimeFile("linkerconfig/ld.config.txt", "/linkerconfig/ld.config.txt", 420),
+        RuntimeFile(
+            "system/lib64/libclang_rt.asan-aarch64-android.so",
+            "/system/lib64/libclang_rt.asan-aarch64-android.so",
+            420,
+            required = false,
+        ),
+    )
 
     /**
-     * The distros to choose from. `mirrors` is the built-in mirror list (the first one, the
-     * official one, is used when probing fails), and `probe` is the file whose beginning is
-     * downloaded when probing (relative to the mirror).
+     * The distros to choose from. `mirrors` is the built-in mirror list (empty for Termux), and
+     * `probe` is the file whose beginning is downloaded when probing (relative to the mirror).
      */
     enum class Distro(
         val label: String,
@@ -86,6 +120,19 @@ internal object Rootfs {
                 "mirrors.aliyun.com",
             ),
             "debian/dists/trixie/InRelease",
+        ),
+        TERMUX(
+            "Termux",
+            Download(
+                listOf(
+                    "https://github.com/termux/termux-packages/releases/download/" +
+                        "bootstrap-2026.11.29-r1%2Bapt.android-7/bootstrap-aarch64.zip",
+                ),
+                "a8f258ab7f34d004c58d82c816040c8829e274ca1d22bcb2dec4b0beaade5be1",
+                33_095_803,
+            ),
+            emptyList(),
+            "",
         ),
     }
 
@@ -142,6 +189,12 @@ internal object Rootfs {
      */
     fun installed(context: Context): Distro? = if (isReady(context)) importing(context) else null
 
+    /** Distributions supported by the host's Android Bionic runtime. */
+    fun availableDistros(context: Context): List<Distro> {
+        val canRunTermux = installed(context) == Distro.TERMUX || isArm64Elf(File("/system/bin/linker64"))
+        return Distro.entries.filter { it != Distro.TERMUX || canRunTermux }
+    }
+
     /**
      * The distro to import when the app's store is missing: the one an import was last started for
      * (an import or distro switch the app was killed in, [prepare]), Alpine on the first run.
@@ -154,10 +207,9 @@ internal object Rootfs {
     /**
      * Imports [distro] into store [store] (by default the one the app uses). It is first imported
      * into a temporary directory and renamed when done, so a kill midway means starting over next
-     * time, with the same distro ([importing]). The tarball to download stays in the cache
-     * directory once verified ([download]) and is deleted only once the store is in place, so
-     * retrying a failed or killed import needs no new download. Blocks; call it on a background
-     * thread.
+     * time, with the same distro ([importing]). The verified archive stays in cache ([download])
+     * until the store is in place, so retrying a failed or killed import needs no new download.
+     * Blocks; call it on a background thread.
      */
     @SuppressLint("ApplySharedPref") // The record must be on disk before the import starts
     @Throws(IOException::class)
@@ -174,15 +226,19 @@ internal object Rootfs {
         if (store == store(context)) prefs(context).edit(commit = true) { putString(KEY_DISTRO, distro.name) }
         val tmp = File(store.parentFile, "${store.name}.tmp")
         tmp.deleteRecursively()
-        val tarball = tarball(context, distro)
+        val archive = archive(context, distro)
         if (distro.download == null) {
             context.assets.open("rootfs.tgz").use { input ->
-                tarball.outputStream().use { input.copyTo(it) }
+                archive.outputStream().use { input.copyTo(it) }
             }
         } else {
             download(context, distro, progress)
         }
-        Native.importRootfs(tmp.path, tarball.path)
+        if (distro == Distro.TERMUX) {
+            Native.importTermuxBootstrap(tmp.path, archive.path)
+        } else {
+            Native.importRootfs(tmp.path, archive.path)
+        }
         configure(context, tmp.path, distro)
         // Sync before the rename: otherwise after a power loss the store could be in place while
         // its files are empty; after the rename, sync the directory too, so what is later written
@@ -191,13 +247,88 @@ internal object Rootfs {
         Native.syncRootfs(tmp.path)
         if (!tmp.renameTo(store)) throw IOException("cannot move the rootfs into place")
         syncDir(store.parentFile!!)
-        tarball.delete()
+        archive.delete()
     }
 
-    private fun tarball(context: Context, distro: Distro) = File(context.cacheDir, "${distro.name.lowercase()}.tar.gz")
+    /** Copies the host's ARM64 Bionic files into the guest paths used by Termux binaries. */
+    @Throws(IOException::class)
+    fun ensureTermuxRuntime(
+        context: Context,
+        store: String = store(context).path,
+        runtimeRoot: File = File("/"),
+    ) {
+        val fingerprint = "$TERMUX_RUNTIME_VERSION:${Build.FINGERPRINT}"
+        if (Native.readFile(store, TERMUX_RUNTIME_MARKER)?.contentEquals(fingerprint.toByteArray()) == true) return
+        if (!isArm64Elf(File(runtimeRoot, "apex/com.android.runtime/bin/linker64"))) {
+            throw IOException("Termux requires ARM64 Android Bionic system libraries")
+        }
+        for (runtime in TERMUX_RUNTIME_FILES) {
+            val source = File(runtimeRoot, runtime.source)
+            if (!source.isFile) {
+                if (runtime.required) throw IOException("missing Android runtime file: ${source.path}")
+                continue
+            }
+            Native.writeFile(store, runtime.destination, source.readBytes(), runtime.mode, true)
+        }
+        Native.writeFile(store, TERMUX_RUNTIME_MARKER, fingerprint.toByteArray(), 420, true)
+    }
+
+    private fun isArm64Elf(file: File): Boolean = runCatching {
+        val header = ByteArray(20)
+        DataInputStream(FileInputStream(file)).use { it.readFully(header) }
+        header[0] == 0x7f.toByte() &&
+            header[1] == 'E'.code.toByte() &&
+            header[2] == 'L'.code.toByte() &&
+            header[3] == 'F'.code.toByte() &&
+            header[4] == 2.toByte() &&
+            header[5] == 1.toByte() &&
+            header[18] == 183.toByte() &&
+            header[19] == 0.toByte()
+    }.getOrDefault(false)
+
+    /**
+     * Maps a guest system path to its physical inode-store path. The native host file helpers do not
+     * follow symlinks, while Termux keeps its prefix beneath /data/data/com.termux/files/usr.
+     */
+    private fun storePath(distro: Distro?, path: String): String {
+        if (distro != Distro.TERMUX) return path
+        val (guestPrefix, physicalPrefix) = when {
+            path == "/usr" || path.startsWith("/usr/") -> "/usr" to TERMUX_PREFIX
+            path == "/bin" || path.startsWith("/bin/") -> "/bin" to "$TERMUX_PREFIX/bin"
+            path == "/sbin" || path.startsWith("/sbin/") -> "/sbin" to "$TERMUX_PREFIX/bin"
+            path == "/etc" || path.startsWith("/etc/") -> "/etc" to "$TERMUX_PREFIX/etc"
+            path == "/lib" || path.startsWith("/lib/") -> "/lib" to "$TERMUX_PREFIX/lib"
+            path == "/lib64" || path.startsWith("/lib64/") -> "/lib64" to "$TERMUX_PREFIX/lib"
+            path == "/tmp" || path.startsWith("/tmp/") -> "/tmp" to "$TERMUX_PREFIX/tmp"
+            path == "/var" || path.startsWith("/var/") -> "/var" to "$TERMUX_PREFIX/var"
+            path == "/home" || path.startsWith("/home/") -> "/home" to "$TERMUX_FILES/home"
+            else -> return path
+        }
+        return physicalPrefix + path.removePrefix(guestPrefix)
+    }
+
+    private fun archive(context: Context, distro: Distro) =
+        File(context.cacheDir, "${distro.name.lowercase()}${if (distro == Distro.TERMUX) ".zip" else ".tar.gz"}")
 
     @Throws(IOException::class)
     private fun configure(context: Context, store: String, distro: Distro) {
+        if (distro == Distro.TERMUX) {
+            val (sources, content) = sources(distro, TERMUX_MAIN_MIRROR)
+            write(store, sources, content, distro = distro)
+            write(store, "/etc/hostname", "localhost\n", distro = distro)
+            write(store, "/etc/resolv.conf", "nameserver 127.0.0.53\n", distro = distro)
+            write(
+                store,
+                "/etc/passwd",
+                "root:x:0:0:root:/root:/bin/bash\n" +
+                    "termux:x:$TERMUX_UID:$TERMUX_UID:Termux user:$TERMUX_FILES/home:$TERMUX_PREFIX/bin/bash\n",
+                distro = distro,
+            )
+            write(store, "/etc/group", "root:x:0:\ntermux:x:$TERMUX_UID:\n", distro = distro)
+            writeProfile(context, store, distro)
+            writeMotd(store, distro)
+            return
+        }
         val (sources, content) = sources(distro, distro.mirrors[0])
         write(store, sources, content)
         write(store, "/etc/hostname", "localhost\n")
@@ -224,17 +355,22 @@ internal object Rootfs {
      * this app no longer knows byte for byte).
      */
     private fun writeMotd(store: String, distro: Distro) {
-        write(store, "/etc/motd", motd(distro))
+        write(store, "/etc/motd", motd(distro), distro = distro)
     }
 
     private fun motd(distro: Distro): String {
         val (packages, install) = when (distro) {
             Distro.ALPINE -> "apk" to "apk add"
             Distro.DEBIAN -> "apt" to "apt install"
+            Distro.TERMUX -> "pkg" to "pkg install"
         }
         // OpenCode's musl build links the C++ runtime dynamically, which Alpine's base does not
-        // include (its installer does not install it either); Debian's base carries libstdc++6
-        val opencodePackages = if (distro == Distro.ALPINE) "nodejs npm libstdc++" else "nodejs npm"
+        // include (its installer does not install it either); Debian's base carries libstdc++6.
+        val opencodePackages = when (distro) {
+            Distro.ALPINE -> "nodejs npm libstdc++"
+            Distro.DEBIAN -> "nodejs npm"
+            Distro.TERMUX -> "nodejs"
+        }
         return motdText(distro.label, packages, install, opencodePackages)
     }
 
@@ -246,7 +382,7 @@ internal object Rootfs {
         - Update index:     $packages update
         - Search packages:  $packages search <package>
         - Install packages: $install <package>
-        - Show help:        $packages --help
+        - Show help:        $packages help
 
         For example, install the OpenCode CLI:
         $packages update
@@ -277,6 +413,8 @@ internal object Rootfs {
             Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 
             """.trimIndent()
+        Distro.TERMUX -> "/etc/apt/sources.list" to
+            "deb $mirror stable main\n"
     }
 
     /** Stages a bundled package set only at import; login removes it after a successful install. */
@@ -330,11 +468,11 @@ internal object Rootfs {
      */
     @Throws(IOException::class)
     private fun writeProfile(context: Context, store: String, distro: Distro) {
-        write(store, "/etc/profile.d/tuxport.ashrc", asset(context, "ashrc.sh"))
-        write(store, "/etc/profile.d/tuxport.bashrc", asset(context, "bashrc.sh"))
-        write(store, "/etc/profile.d/tuxport.zshrc", asset(context, "zshrc.sh"))
-        if (distro == Distro.ALPINE) write(store, "/etc/bash/tuxport.sh", BASH_HOOK)
-        write(store, "/etc/profile.d/tuxport.sh", asset(context, "profile.sh"))
+        write(store, "/etc/profile.d/tuxport.ashrc", asset(context, "ashrc.sh"), distro = distro)
+        write(store, "/etc/profile.d/tuxport.bashrc", asset(context, "bashrc.sh"), distro = distro)
+        write(store, "/etc/profile.d/tuxport.zshrc", asset(context, "zshrc.sh"), distro = distro)
+        if (distro == Distro.ALPINE) write(store, "/etc/bash/tuxport.sh", BASH_HOOK, distro = distro)
+        write(store, "/etc/profile.d/tuxport.sh", asset(context, "profile.sh"), distro = distro)
     }
 
     /**
@@ -353,11 +491,21 @@ if [ -r /etc/profile.d/tuxport.bashrc ]; then . /etc/profile.d/tuxport.bashrc; f
     private fun asset(context: Context, name: String): String =
         context.assets.open(name).bufferedReader().readText()
 
-    private fun write(store: String, path: String, text: String, overwrite: Boolean = true) =
-        write(store, path, text.toByteArray(), overwrite)
+    private fun write(
+        store: String,
+        path: String,
+        text: String,
+        overwrite: Boolean = true,
+        distro: Distro? = null,
+    ) = write(store, path, text.toByteArray(), overwrite, distro)
 
-    private fun write(store: String, path: String, data: ByteArray, overwrite: Boolean = true) =
-        Native.writeFile(store, path, data, 420 /* 0644 */, overwrite)
+    private fun write(
+        store: String,
+        path: String,
+        data: ByteArray,
+        overwrite: Boolean = true,
+        distro: Distro? = null,
+    ) = Native.writeFile(store, storePath(distro, path), data, 420 /* 0644 */, overwrite)
 
     /** Makes renames and deletions in directory [dir] durable. */
     private fun syncDir(dir: File) {
@@ -380,6 +528,7 @@ if [ -r /etc/profile.d/tuxport.bashrc ]; then . /etc/profile.d/tuxport.bashrc; f
      * written as host names only, and probed with https.
      */
     fun chooseMirror(context: Context, distro: Distro) {
+        if (distro.mirrors.isEmpty()) return
         val base = { mirror: String -> if (distro == Distro.ALPINE) mirror else "https://$mirror" }
         val speeds = distro.mirrors.zip(probeAll(distro.mirrors.map { "${base(it)}/${distro.probe}" }))
         val best = speeds.filter { it.second != null }.maxByOrNull { it.second!! }?.first ?: return
@@ -399,11 +548,12 @@ if [ -r /etc/profile.d/tuxport.bashrc ]; then . /etc/profile.d/tuxport.bashrc; f
     @Throws(IOException::class)
     fun useMirror(context: Context, distro: Distro, mirror: String): Boolean {
         val store = store(context).path
-        val official = distro.mirrors[0]
+        val official = distro.mirrors.firstOrNull() ?: TERMUX_MAIN_MIRROR
         val (path, imported) = sources(distro, official)
-        val old = Native.readFile(store, path) ?: return false
+        val physicalPath = storePath(distro, path)
+        val old = Native.readFile(store, physicalPath) ?: return false
         if (String(old) != imported) return false
-        if (mirror != official) write(store, path, sources(distro, mirror).second)
+        if (mirror != official) write(store, path, sources(distro, mirror).second, distro = distro)
         return true
     }
 
@@ -473,11 +623,14 @@ if [ -r /etc/profile.d/tuxport.bashrc ]; then . /etc/profile.d/tuxport.bashrc; f
      * reads this file.
      */
     @Throws(IOException::class)
-    fun ensureNetworkConfig(context: Context) = write(
-        store(context).path, "/etc/network/interfaces",
-        "auto lo\niface lo inet loopback\n",
-        overwrite = false,
-    )
+    fun ensureNetworkConfig(context: Context) {
+        if (installed(context) == Distro.TERMUX) return
+        write(
+            store(context).path, "/etc/network/interfaces",
+            "auto lo\niface lo inet loopback\n",
+            overwrite = false,
+        )
+    }
 
     /**
      * The network rootless podman gives its containers by default, written before every kernel
@@ -492,6 +645,7 @@ if [ -r /etc/profile.d/tuxport.bashrc ]; then . /etc/profile.d/tuxport.bashrc; f
     @Throws(IOException::class)
     fun ensureContainersConfig(context: Context) {
         val store = store(context).path
+        if (installed(context) == Distro.TERMUX) return
         write(store, "/etc/containers/containers.rootless.conf.d/tuxport.conf", ROOTLESS_CONTAINERS, overwrite = false)
     }
 
@@ -508,11 +662,16 @@ netns = "host"
 
     /** Refreshes the bridge before kernel start, preserving user-provided local launchers. */
     @Throws(IOException::class)
-    fun ensureBrowser(context: Context, configuration: String, store: String = store(context).path) {
+    fun ensureBrowser(
+        context: Context,
+        configuration: String,
+        store: String = store(context).path,
+        distro: Distro = installed(context) ?: Distro.ALPINE,
+    ) {
         val binary = context.assets.open("tuxport-open-url").use { it.readBytes() }
-        Native.writeFile(store, "/usr/local/libexec/tuxport-open-url", binary, 493 /* 0755 */, true)
-        Native.writeFile(store, BrowserBridge.CONFIG_PATH, configuration.toByteArray(), 420 /* 0644 */, true)
-        val path = "/usr/local/bin/xdg-open"
+        Native.writeFile(store, storePath(distro, "/usr/local/libexec/tuxport-open-url"), binary, 493 /* 0755 */, true)
+        Native.writeFile(store, storePath(distro, BrowserBridge.CONFIG_PATH), configuration.toByteArray(), 420 /* 0644 */, true)
+        val path = storePath(distro, "/usr/local/bin/xdg-open")
         val old = try { Native.readFile(store, path) } catch (_: IOException) { null }
         // Replace the previous Tuxport OSC helper, but leave a user's own launcher alone.
         val replace = old != null && hex(MessageDigest.getInstance("SHA-256").digest(old)) ==
@@ -597,9 +756,10 @@ netns = "host"
      */
     @Throws(IOException::class)
     fun updateProfile(context: Context) {
+        val distro = installed(context) ?: Distro.ALPINE
         val store = store(context).path
         val path = "/etc/profile.d/tuxport.sh"
-        val old = runCatching { Native.readFile(store, path) }.getOrNull()
+        val old = runCatching { Native.readFile(store, storePath(distro, path)) }.getOrNull()
         if (old == null) {
             Log.w(TAG, "cannot read $path; it is left alone")
             return
@@ -611,7 +771,7 @@ netns = "host"
             AUTHORED in text
         if (earlier) {
             Log.i(TAG, "replacing an earlier $path with the current one")
-            writeProfile(context, store, installed(context) ?: Distro.ALPINE)
+            writeProfile(context, store, distro)
         } else {
             Log.i(TAG, "$path no longer names Tuxport as its author; it is left alone")
         }
@@ -628,7 +788,8 @@ netns = "host"
     fun updateMotd(context: Context) {
         val store = store(context).path
         val distro = installed(context) ?: Distro.ALPINE
-        val old = runCatching { Native.readFile(store, "/etc/motd") }.getOrNull()
+        val path = storePath(distro, "/etc/motd")
+        val old = runCatching { Native.readFile(store, path) }.getOrNull()
         if (old == null) {
             Log.w(TAG, "cannot read /etc/motd; the welcome is left alone")
             return
@@ -662,8 +823,10 @@ netns = "host"
      * at every boot, the kernel/process map). Empty without OpenRC or when it cannot be read.
      */
     fun failedServices(context: Context): List<String> {
-        val log = runCatching { Native.readFile(store(context).path, "/var/log/boot.log") }.getOrNull()
-            ?: return emptyList()
+        val distro = installed(context) ?: Distro.ALPINE
+        val log = runCatching {
+            Native.readFile(store(context).path, storePath(distro, "/var/log/boot.log"))
+        }.getOrNull() ?: return emptyList()
         return Regex("""ERROR: (\S+) failed to start""").findAll(String(log)).map { it.groupValues[1] }.distinct().toList()
     }
 
@@ -696,8 +859,10 @@ netns = "host"
 
     /** The accounts in `/etc/passwd`, empty when it cannot be read. */
     private fun accounts(context: Context): List<Pair<Account, String>> {
-        val passwd = runCatching { Native.readFile(store(context).path, "/etc/passwd") }.getOrNull()
-            ?: return emptyList()
+        val distro = installed(context) ?: Distro.ALPINE
+        val passwd = runCatching {
+            Native.readFile(store(context).path, storePath(distro, "/etc/passwd"))
+        }.getOrNull() ?: return emptyList()
         return String(passwd).lines().mapNotNull { line ->
             val f = line.split(':')
             if (f.size < 7) return@mapNotNull null
@@ -722,7 +887,7 @@ netns = "host"
     }
 
     /**
-     * Downloads the tarball of [distro] into the cache directory, unless a verified one is already
+     * Downloads the archive of [distro] into the cache directory, unless a verified one is already
      * in the cache. While downloading, [progress] receives the bytes downloaded so far and in
      * total; when [cancelled] returns true the download aborts, throwing [Cancelled]. Blocks; call
      * it on a background thread.
@@ -735,9 +900,9 @@ netns = "host"
         cancelled: () -> Boolean = { false },
     ) {
         val download = distro.download ?: return
-        val tarball = tarball(context, distro)
-        if (tarball.length() == download.size && sha256(tarball) == download.sha256) return
-        fetch(download, tarball, cancelled, progress)
+        val archive = archive(context, distro)
+        if (archive.length() == download.size && sha256(archive) == download.sha256) return
+        fetch(download, archive, cancelled, progress)
     }
 
     /**

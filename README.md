@@ -23,13 +23,17 @@
 
 Tuxport runs a complete Linux command line on an unrooted Android phone or
 tablet. Alpine Linux 3.24 ships inside the APK, so the first launch opens a
-root shell without setup, downloads or a rooted device. A Debian system is
-available from Settings.
+root shell without setup, downloads or a rooted device. Debian is available
+from Settings. Termux is offered when the Android host exposes ARM64 Bionic;
+selecting it downloads a verified bootstrap and installs packages from the
+official Termux repository with `pkg`.
 
 Inside the terminal, the environment is a normal Linux system:
 
 - `apk` installs packages from the Alpine repositories, over the phone's
   network.
+- `pkg` installs Termux packages from the official Termux repository; use
+  `pkg update`, `pkg search <package>`, and `pkg install <package>`.
 - Unmodified ARM64 binaries run as they are: Python, Node.js, Go, Rust,
   tmux, Vim and the OpenCode CLI.
 - Programs keep running while the screen is off, and notifications report

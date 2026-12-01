@@ -54,8 +54,19 @@ class LicenseTest {
         assertTrue(text("Android libraries").contains("androidx.webkit:webkit:"))
         assertTrue(text("Android libraries").contains("androidx.biometric:biometric:1.1.0"))
         assertTrue(text("rusqlite ").contains("Permission is hereby granted"))
+        assertTrue(text("zip ").contains("Copyright (c) 2014 Mathijs van de Nes"))
+        for (crate in listOf("constant_time_eq ", "equivalent ", "getrandom ", "indexmap ", "typed-path ", "zeroize ")) {
+            assertTrue(crate, text(crate).contains("Permission is hereby granted"))
+        }
         assertTrue(titles.any { it.startsWith("SQLite ") })
-        assertFalse("proc macros are not in the library", titles.any { it.startsWith("syn ") || it.startsWith("thiserror-impl ") })
+        assertFalse(
+            "proc macros are not in the library",
+            titles.any {
+                it.startsWith("syn ") ||
+                    it.startsWith("thiserror-impl ") ||
+                    it.startsWith("zeroize_derive ")
+            },
+        )
         assertTrue(text("GNU General Public License 2.0").contains("Version 2, June 1991"))
         for (row in index) context.assets.open("notices/${row.file}").close()
     }

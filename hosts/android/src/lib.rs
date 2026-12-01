@@ -145,6 +145,24 @@ pub extern "system" fn Java_io_github_sajadxdp0_tuxport_Native_importRootfs<'l>(
     })
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_sajadxdp0_tuxport_Native_importTermuxBootstrap<'l>(
+    mut env: JNIEnv<'l>,
+    _: JClass<'l>,
+    store: JString<'l>,
+    archive: JString<'l>,
+) {
+    guarded!("Native.importTermuxBootstrap", throws env, (), {
+        let (Some(store), Some(archive)) = (string(&mut env, &store), string(&mut env, &archive))
+        else {
+            return;
+        };
+        if let Err(e) = tuxport_kernel::import_termux_bootstrap(store.as_ref(), archive.as_ref()) {
+            throw(&mut env, format!("cannot import the Termux bootstrap: {e}"));
+        }
+    })
+}
+
 /// Writes the store to disk (after an import and writing the configuration, before renaming it into
 /// place).
 #[unsafe(no_mangle)]

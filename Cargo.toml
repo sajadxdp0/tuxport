@@ -27,6 +27,7 @@ flate2 = "1"
 libc = "0.2"
 rusqlite = { version = "0.40", features = ["bundled", "fallible_uint"] }
 tar = "0.4"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }
 
 # Only the Android release APK pays the cost of linking across crates.
 [profile.android-release]

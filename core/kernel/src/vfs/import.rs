@@ -5,13 +5,28 @@
 //! `..`, absolute paths and symlinks pointing outside in the tar never touch the host filesystem
 //! (§12 item 3).
 
-use std::io::{self, Read};
+use std::io::{self, Read, Seek};
 
 use flate2::read::GzDecoder;
+use zip::ZipArchive;
 
 use crate::errno::Errno;
 use crate::vfs::store::{Ino, ROOT, Store, mode};
 
+const TERMUX_UID: u32 = 1000;
+const TERMUX_GID: u32 = 1000;
+const TERMUX_PREFIX: &[&[u8]] = &[b"data", b"data", b"com.termux", b"files", b"usr"];
+const TERMUX_ROOT_LINKS: &[(&[u8], &[u8])] = &[
+    (b"bin", b"/data/data/com.termux/files/usr/bin"),
+    (b"etc", b"/data/data/com.termux/files/usr/etc"),
+    (b"home", b"/data/data/com.termux/files/home"),
+    (b"lib", b"/data/data/com.termux/files/usr/lib"),
+    (b"lib64", b"/data/data/com.termux/files/usr/lib"),
+    (b"sbin", b"/data/data/com.termux/files/usr/bin"),
+    (b"tmp", b"/data/data/com.termux/files/usr/tmp"),
+    (b"usr", b"/data/data/com.termux/files/usr"),
+    (b"var", b"/data/data/com.termux/files/usr/var"),
+];
 /// Import statistics.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ImportReport {
@@ -112,6 +127,131 @@ pub fn import_tar_gz(store: &Store, reader: impl Read) -> Result<ImportReport, E
     })
 }
 
+/// Imports the official Termux bootstrap ZIP beneath its fixed guest prefix.
+///
+/// ZIP names and the symlink manifest are interpreted only in the store. The app verifies the
+/// archive's pinned size and digest before calling this importer.
+pub fn import_termux_zip(store: &Store, reader: impl Read + Seek) -> Result<ImportReport, Errno> {
+    store.transaction(|store| {
+        let mut archive = ZipArchive::new(reader).map_err(zip_err)?;
+        let mut report = ImportReport::default();
+        let mut symlinks = None;
+
+        ensure_dir_as(store, TERMUX_PREFIX, &mut report, TERMUX_UID, TERMUX_GID)?;
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index).map_err(zip_err)?;
+            let raw_path = entry.name_raw().to_vec();
+            if raw_path == b"SYMLINKS.txt" {
+                if symlinks.is_some() {
+                    return Err(Errno::EEXIST);
+                }
+                let mut data = Vec::new();
+                entry.read_to_end(&mut data).map_err(zip_io_err)?;
+                symlinks = Some(data);
+                continue;
+            }
+
+            let components = zip_components(&raw_path)?;
+            if components.is_empty() {
+                if entry.is_dir() {
+                    continue;
+                }
+                return Err(Errno::EINVAL);
+            }
+            if entry.is_symlink() {
+                return Err(Errno::EINVAL);
+            }
+            let mut path = Vec::with_capacity(TERMUX_PREFIX.len() + components.len());
+            path.extend_from_slice(TERMUX_PREFIX);
+            path.extend(components);
+            let (name, parents) = path.split_last().ok_or(Errno::EINVAL)?;
+            let parent = ensure_dir_as(store, parents, &mut report, TERMUX_UID, TERMUX_GID)?;
+            let perm = entry
+                .unix_mode()
+                .unwrap_or(if entry.is_dir() { 0o755 } else { 0o644 })
+                & 0o7777;
+
+            if entry.is_dir() {
+                let ino = match store.lookup(parent, name)? {
+                    Some(ino) if store.kind(ino)? == mode::S_IFDIR => ino,
+                    Some(_) => return Err(Errno::EEXIST),
+                    None => {
+                        report.dirs += 1;
+                        store.mkdir(parent, name, perm, TERMUX_UID, TERMUX_GID)?
+                    }
+                };
+                store.set_owner_mode(ino, perm, TERMUX_UID, TERMUX_GID)?;
+            } else if entry.is_file() {
+                if store.lookup(parent, name)?.is_some() {
+                    return Err(Errno::EEXIST);
+                }
+                report.files += 1;
+                let (_, mut file) =
+                    store.create_file(parent, name, perm, TERMUX_UID, TERMUX_GID)?;
+                io::copy(&mut entry, &mut file).map_err(zip_io_err)?;
+            } else {
+                return Err(Errno::EINVAL);
+            }
+        }
+
+        let manifest = symlinks.ok_or(Errno::EINVAL)?;
+        import_termux_symlinks(store, &manifest, &mut report)?;
+
+        for path in [
+            &[&b"data"[..], b"data", b"com.termux", b"files"][..],
+            &[&b"data"[..], b"data", b"com.termux", b"files", b"home"][..],
+            &[
+                &b"data"[..],
+                b"data",
+                b"com.termux",
+                b"cache",
+                b"apt",
+                b"archives",
+            ][..],
+            &[
+                &b"data"[..],
+                b"data",
+                b"com.termux",
+                b"files",
+                b"usr",
+                b"local",
+                b"bin",
+            ][..],
+            &[
+                &b"data"[..],
+                b"data",
+                b"com.termux",
+                b"files",
+                b"usr",
+                b"local",
+                b"libexec",
+            ][..],
+        ] {
+            ensure_dir_as(store, path, &mut report, TERMUX_UID, TERMUX_GID)?;
+        }
+        let home = ensure_dir_as(
+            store,
+            &[b"data", b"data", b"com.termux", b"files", b"home"],
+            &mut report,
+            TERMUX_UID,
+            TERMUX_GID,
+        )?;
+        store.set_owner_mode(home, 0o700, TERMUX_UID, TERMUX_GID)?;
+        if store.lookup(ROOT, b"root")?.is_none() {
+            store.mkdir(ROOT, b"root", 0o700, 0, 0)?;
+            report.dirs += 1;
+        }
+        for &(name, target) in TERMUX_ROOT_LINKS {
+            if store.lookup(ROOT, name)?.is_some() {
+                return Err(Errno::EEXIST);
+            }
+            store.symlink(ROOT, name, target, 0, 0)?;
+            report.symlinks += 1;
+        }
+        Ok(report)
+    })
+}
+
 fn tar_err(e: io::Error) -> Errno {
     crate::debug::log(format_args!("rootfs import: {e}"));
     Errno::EIO
@@ -144,6 +284,79 @@ fn ensure_dir(store: &Store, comps: &[&[u8]], report: &mut ImportReport) -> Resu
         };
     }
     Ok(dir)
+}
+/// Splits a ZIP path without permitting it to escape the imported prefix.
+fn zip_components(path: &[u8]) -> Result<Vec<&[u8]>, Errno> {
+    if path.is_empty() || path[0] == b'/' || path.contains(&0) {
+        return Err(Errno::EINVAL);
+    }
+    let mut out = Vec::new();
+    for component in path.split(|&b| b == b'/') {
+        match component {
+            b"" | b"." => {}
+            b".." => return Err(Errno::EINVAL),
+            component => out.push(component),
+        }
+    }
+    Ok(out)
+}
+
+fn ensure_dir_as(
+    store: &Store,
+    comps: &[&[u8]],
+    report: &mut ImportReport,
+    uid: u32,
+    gid: u32,
+) -> Result<Ino, Errno> {
+    let mut dir = ROOT;
+    for component in comps {
+        dir = match store.lookup(dir, component)? {
+            Some(ino) if store.kind(ino)? == mode::S_IFDIR => ino,
+            Some(_) => return Err(Errno::ENOTDIR),
+            None => {
+                report.dirs += 1;
+                store.mkdir(dir, component, 0o755, uid, gid)?
+            }
+        };
+    }
+    Ok(dir)
+}
+
+fn import_termux_symlinks(
+    store: &Store,
+    manifest: &[u8],
+    report: &mut ImportReport,
+) -> Result<(), Errno> {
+    let manifest = std::str::from_utf8(manifest).map_err(|_| Errno::EINVAL)?;
+    for line in manifest.lines().filter(|line| !line.is_empty()) {
+        let (target, path) = line.split_once('←').ok_or(Errno::EINVAL)?;
+        if target.is_empty() || target.contains('\0') {
+            return Err(Errno::EINVAL);
+        }
+        let path = path.strip_prefix("./").unwrap_or(path);
+        let path = zip_components(path.as_bytes())?;
+        let (name, parents) = path.split_last().ok_or(Errno::EINVAL)?;
+        let mut path_with_prefix = Vec::with_capacity(TERMUX_PREFIX.len() + parents.len());
+        path_with_prefix.extend_from_slice(TERMUX_PREFIX);
+        path_with_prefix.extend_from_slice(parents);
+        let parent = ensure_dir_as(store, &path_with_prefix, report, TERMUX_UID, TERMUX_GID)?;
+        if store.lookup(parent, name)?.is_some() {
+            return Err(Errno::EEXIST);
+        }
+        store.symlink(parent, name, target.as_bytes(), TERMUX_UID, TERMUX_GID)?;
+        report.symlinks += 1;
+    }
+    Ok(())
+}
+
+fn zip_err(error: zip::result::ZipError) -> Errno {
+    crate::debug::log(format_args!("Termux bootstrap import: {error}"));
+    Errno::EIO
+}
+
+fn zip_io_err(error: io::Error) -> Errno {
+    crate::debug::log(format_args!("Termux bootstrap import: {error}"));
+    Errno::EIO
 }
 
 #[cfg(test)]
@@ -217,5 +430,91 @@ mod tests {
     fn rejects_parent_components() {
         assert_eq!(components(b"./a/../b"), Err(Errno::EINVAL));
         assert_eq!(components(b"/a//b/.").unwrap(), vec![&b"a"[..], &b"b"[..]]);
+    }
+    #[test]
+    fn imports_termux_zip_prefix_and_symlinks() {
+        use std::io::{Cursor, Write};
+
+        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let dir_options = zip::write::SimpleFileOptions::default().unix_permissions(0o755);
+        let file_options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated)
+            .unix_permissions(0o755);
+        archive.add_directory("bin/", dir_options).unwrap();
+        archive.start_file("bin/tool", file_options).unwrap();
+        archive.write_all(b"tool payload").unwrap();
+        archive
+            .start_file("SYMLINKS.txt", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        archive
+            .write_all("tool←./bin/tool-link\n".as_bytes())
+            .unwrap();
+        let bytes = archive.finish().unwrap().into_inner();
+
+        let dir =
+            std::env::temp_dir().join(format!("tuxport-termux-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::create(&dir).unwrap();
+        let report = import_termux_zip(&store, Cursor::new(bytes)).unwrap();
+        assert_eq!(report.files, 1);
+        assert_eq!(report.symlinks, TERMUX_ROOT_LINKS.len() as u64 + 1);
+
+        let path = b"/data/data/com.termux/files/usr/bin/tool";
+        assert_eq!(
+            crate::vfs::read_file(&store, path).unwrap(),
+            b"tool payload"
+        );
+        let mut dir_ino = ROOT;
+        for component in [
+            b"data".as_slice(),
+            b"data",
+            b"com.termux",
+            b"files",
+            b"usr",
+            b"bin",
+        ] {
+            dir_ino = store.lookup(dir_ino, component).unwrap().unwrap();
+        }
+        let tool = store.lookup(dir_ino, b"tool").unwrap().unwrap();
+        assert_eq!(store.stat(tool).unwrap().mode, mode::S_IFREG | 0o755);
+        let link = store.lookup(dir_ino, b"tool-link").unwrap().unwrap();
+        assert_eq!(store.readlink(link).unwrap(), b"tool");
+        let usr = store.lookup(ROOT, b"usr").unwrap().unwrap();
+        assert_eq!(
+            store.readlink(usr).unwrap(),
+            b"/data/data/com.termux/files/usr"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_unsafe_zip_paths() {
+        for path in [
+            &b"/etc/passwd"[..],
+            &b"../escape"[..],
+            &b"bin/../../escape"[..],
+            &b"bin\0tool"[..],
+        ] {
+            assert_eq!(zip_components(path), Err(Errno::EINVAL));
+        }
+        assert_eq!(
+            zip_components(b"./bin/pkg").unwrap(),
+            vec![&b"bin"[..], &b"pkg"[..]]
+        );
+    }
+
+    #[test]
+    fn resolver_setup_leaves_symlinked_etc_alone() {
+        let dir =
+            std::env::temp_dir().join(format!("tuxport-termux-resolv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = Store::create(&dir).unwrap();
+        let etc = store
+            .symlink(ROOT, b"etc", b"/data/data/com.termux/files/usr/etc", 0, 0)
+            .unwrap();
+        super::super::ensure_resolv_conf(&store).unwrap();
+        assert_eq!(store.lookup(ROOT, b"etc").unwrap(), Some(etc));
+        assert_eq!(store.kind(etc).unwrap(), mode::S_IFLNK);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

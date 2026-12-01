@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-15 (split out of the android/native full mapping of 2026-11-10; the boundary was checked against the source at the split)
 >
-> Maintained: 2026-11-30 (release version advanced to 0.0.4; signer continuity checked against v0.0.3)
+> Maintained: 2026-12-01 (Termux ZIP importer/dependency notices added; release version 0.0.5 planned)
 
 ## Responsibilities
 
@@ -103,11 +103,12 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   `GradleDependency`, `AndroidGradlePluginVersion`, `OldTargetApi`, `ExpiringTargetSdkVersion` and
   `OutdatedLibrary`, which follow data outside the repository and are informational.
 - Release: signed with the release keystore when `android/local.properties` (gitignored)
-  carries the `signing.*` entries, else the debug key. VersionCode 11 and versionName 0.0.4;
-  the configured signer matches v0.0.3. R8 uses the optimized Android defaults and shrinks unused
-  resources. `app/proguard-rules.pro` keeps app JNI declarations and the public void
-  `VtSession.on*` callbacks looked up by the native pump; callbacks outside that pattern need a
-  matching keep rule. The release mapping is under `app/build/outputs/mapping/release/`.
+  carries the `signing.*` entries, else the debug key. VersionCode 12 and versionName 0.0.5;
+  signer continuity must be checked against v0.0.4 before publication. R8 uses the optimized
+  Android defaults and shrinks unused resources. `app/proguard-rules.pro` keeps app JNI
+  declarations and the public void `VtSession.on*` callbacks looked up by the native pump;
+  callbacks outside that pattern need a matching keep rule. The release mapping is under
+  `app/build/outputs/mapping/release/`.
 
 ### Notices
 
@@ -126,6 +127,10 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   texts of GPL-3.0, GPL-2.0, LGPL-2.1, Apache-2.0 and MPL-2.0. `LicenseCatalog` (android/licenses)
   reads stable IDs, names, versions, chosen licenses and HTML file names, plus optional package
   counts and standalone-license kinds. Detail pages retain upstream alternatives and notices.
+- The Rust runtime crate `zip` reads the on-demand Termux bootstrap. Its notice and notices for the
+  Android-target normal runtime dependencies `constant_time_eq`, `equivalent`, `getrandom`,
+  `indexmap`, `typed-path` and `zeroize` are checked in. `zeroize_derive` and other proc-macros are
+  build-time only and excluded.
 - Dependency and bundled-package upgrades must update these files in the same change; Gradle
   no longer discovers licenses or rejects unknown Android groups. Compare both runtime
   classpaths, the Android-target normal Rust dependency graph (excluding workspace members and

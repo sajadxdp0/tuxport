@@ -134,11 +134,25 @@
     "file": "crate-combine.html"
   },
   {
+    "id": "crate-constant_time_eq",
+    "name": "constant_time_eq",
+    "version": "0.6.2",
+    "license": "MIT-0",
+    "file": "crate-constant_time_eq.html"
+  },
+  {
     "id": "crate-crc32fast",
     "name": "crc32fast",
     "version": "1.5.3",
     "license": "MIT",
     "file": "crate-crc32fast.html"
+  },
+  {
+    "id": "crate-equivalent",
+    "name": "equivalent",
+    "version": "1.0.3",
+    "license": "MIT",
+    "file": "crate-equivalent.html"
   },
   {
     "id": "crate-errno",
@@ -183,6 +197,13 @@
     "file": "crate-foldhash.html"
   },
   {
+    "id": "crate-getrandom",
+    "name": "getrandom",
+    "version": "0.4.3",
+    "license": "MIT",
+    "file": "crate-getrandom.html"
+  },
+  {
     "id": "crate-hashbrown",
     "name": "hashbrown",
     "version": "0.17.1",
@@ -195,6 +216,13 @@
     "version": "0.12.2",
     "license": "MIT",
     "file": "crate-hashlink.html"
+  },
+  {
+    "id": "crate-indexmap",
+    "name": "indexmap",
+    "version": "2.14.2",
+    "license": "MIT",
+    "file": "crate-indexmap.html"
   },
   {
     "id": "crate-jni",
@@ -302,11 +330,32 @@
     "file": "crate-thiserror.html"
   },
   {
+    "id": "crate-typed-path",
+    "name": "typed-path",
+    "version": "0.13.0",
+    "license": "MIT",
+    "file": "crate-typed-path.html"
+  },
+  {
     "id": "crate-xattr",
     "name": "xattr",
     "version": "1.6.1",
     "license": "MIT",
     "file": "crate-xattr.html"
+  },
+  {
+    "id": "crate-zeroize",
+    "name": "zeroize",
+    "version": "1.9.2",
+    "license": "MIT",
+    "file": "crate-zeroize.html"
+  },
+  {
+    "id": "crate-zip",
+    "name": "zip",
+    "version": "9.9.0",
+    "license": "MIT",
+    "file": "crate-zip.html"
   },
   {
     "id": "crate-zlib-rs",

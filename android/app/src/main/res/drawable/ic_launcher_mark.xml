@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<!-- Places the canonical 24 dp prompt at the README/website mark's exact 108 dp coordinates. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-       android:drawable="@drawable/ic_tuxport_prompt"
-       android:left="28dp"
-       android:top="29.5dp"
-       android:right="56dp"
-       android:bottom="54.5dp" />
+<!-- The adaptive icon foreground uses a full 108 dp canvas; mirror the favicon's original scale. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="108dp"
+        android:height="108dp"
+        android:viewportWidth="108"
+        android:viewportHeight="108">
+
+    <path android:pathData="M 40 41.5 L 55.5 54 L 40 66.5"
+          android:strokeColor="@android:color/white"
+          android:strokeWidth="8"
+          android:strokeLineCap="butt"
+          android:strokeLineJoin="miter" />
+    <path android:pathData="M 60 63 H 72.5 V 70 H 60 Z"
+          android:fillColor="@android:color/white" />
+
+</vector>

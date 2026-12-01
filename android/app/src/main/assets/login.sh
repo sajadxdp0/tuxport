@@ -59,6 +59,84 @@ first() {
 
 field() { awk -F: -v u="$1" -v f="$2" '$1 == u { print $f; exit }' "$3"; }
 
+termux_files=/data/data/com.termux/files
+termux_prefix=$termux_files/usr
+termux_stage=$termux_prefix/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh
+if [ -x "$termux_prefix/bin/setpriv" ] && [ -f "$termux_stage" ]; then
+    if [ "$want" = --refresh-rules ]; then
+        exit 0
+    fi
+    export PREFIX="$termux_prefix" TERMUX_PREFIX="$termux_prefix"
+    export TERMUX_PACKAGE_MANAGER=apt TERMUX_APP_PACKAGE_MANAGER=apt TERMUX_MAIN_PACKAGE_FORMAT=debian
+    export TERMUX__UID=1000 TERMUX__USER_ID=1000
+    export ANDROID_ROOT=/system ANDROID_DATA=/data
+    export HOME="$termux_files/home" USER=termux LOGNAME=termux SHELL="$PREFIX/bin/bash"
+    export PATH="$PREFIX/bin" TMPDIR="$PREFIX/tmp"
+    export LD_LIBRARY_PATH="$PREFIX/lib:/system/lib64:/apex/com.android.runtime/lib64/bionic"
+
+    termux_bootstrap_done=$termux_files/.tuxport-bootstrap-complete
+    termux_bootstrap_lock=$termux_files/.tuxport-bootstrap.lock
+    if [ ! -f "$termux_bootstrap_done" ]; then
+        if ! (
+            flock 9 || exit 1
+            if [ ! -f "$termux_bootstrap_done" ]; then
+                # The upstream lock is created before post-install scripts run. Tuxport's marker is
+                # written only after success, so an interrupted first run can be retried.
+                if [ -L "$termux_stage.lock" ]; then
+                    rm "$termux_stage.lock" || exit 1
+                elif [ -e "$termux_stage.lock" ]; then
+                    exit 1
+                fi
+                if ! "$PREFIX/bin/setpriv" --reuid=1000 --regid=1000 --clear-groups -- \
+                    "$PREFIX/bin/bash" "$termux_stage"; then
+                    [ -L "$termux_stage.lock" ] && rm "$termux_stage.lock"
+                    exit 1
+                fi
+                : > "$termux_bootstrap_done"
+            fi
+        ) 9>"$termux_bootstrap_lock"; then
+            echo "tuxport: Termux bootstrap setup failed; retry the shell or switch distributions in Settings" >&2
+            exit 1
+        fi
+    fi
+
+    case $want in
+    auto)
+        u=$(first)
+        [ -n "$u" ] && user=$u
+        ;;
+    root) ;;
+    *)
+        if [ -n "$(field "$want" 1 /etc/passwd)" ]; then
+            user=$want
+        else
+            echo "tuxport: there is no user $want any more, logging in as root" >&2
+        fi
+        ;;
+    esac
+
+    home=$(field "$user" 6 /etc/passwd)
+    shell=$(field "$user" 7 /etc/passwd)
+    [ -n "$home" ] || home=/root
+    [ -x "$shell" ] || shell=/bin/bash
+    if [ "$user" = root ]; then
+        export USER=root LOGNAME=root HOME="$home" SHELL="$shell"
+        export TERMUX__UID=0 TERMUX__USER_ID=0
+        { [ -n "$dir" ] && cd "$dir"; } 2>/dev/null || cd "$home" 2>/dev/null || cd /
+        exec "$shell" -l
+    fi
+
+    uid=$(field "$user" 3 /etc/passwd)
+    gid=$(field "$user" 4 /etc/passwd)
+    export USER="$user" LOGNAME="$user" HOME="$home" SHELL="$shell"
+    export TERMUX__UID="$uid" TERMUX__USER_ID="$uid"
+    exec "$PREFIX/bin/setpriv" --reuid="$uid" --regid="$gid" --clear-groups -- \
+        /bin/sh -c '
+            if [ -n "$1" ]; then cd "$1" 2>/dev/null || cd 2>/dev/null; else cd 2>/dev/null; fi
+            exec "$SHELL" -l
+        ' tuxport-termux "$dir"
+fi
+
 admins=/var/lib/tuxport/admins
 if [ -f /etc/alpine-release ]; then
     group=wheel
