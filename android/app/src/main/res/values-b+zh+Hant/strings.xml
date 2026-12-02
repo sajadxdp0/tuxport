@@ -167,8 +167,8 @@
 
     <string name="settings_distro">發行版</string>
     <string name="switch_title">切換至 %1$s？</string>
-    <string name="switch_message">所有工作階段都會結束，rootfs 中的所有檔案（包括 /root）都會刪除，然後匯入 %1$s。</string>
-    <string name="switch_message_download">先下載 %1$s（%2$d MB），期間仍可使用目前的系統。下載完成後，所有工作階段都會結束，rootfs 中的所有檔案（包括 /root）都會刪除。</string>
+    <string name="switch_message">所有工作階段都會結束。%1$s 會保留先前儲存的檔案與套件；首次使用時會匯入。其他系統的資料會保留。</string>
+    <string name="switch_message_download">先下載 %1$s（%2$d MB），期間仍可使用目前的系統。之後所有工作階段都會結束，%1$s 會保留先前儲存的檔案與套件；首次使用時會匯入。其他系統的資料會保留。</string>
     <string name="switch_confirm">繼續</string>
     <string name="switch_downloading">正在下載 %1$s：%2$d / %3$d MB，輕觸即可取消</string>
     <string name="cancel_download_title">停止下載 %1$s？</string>
@@ -178,8 +178,10 @@
     <string name="switch_failed">無法準備 %1$s：%2$s\n\n改用 %3$s。</string>
 
     <string name="settings_reset">重設 rootfs</string>
-    <string name="reset_summary">刪除所有檔案並重新初始化 rootfs</string>
+    <string name="reset_summary">刪除目前發行版的檔案與已安裝套件，然後重新初始化</string>
     <string name="reset_title">重設 rootfs？</string>
+    <string name="reset_message">所有工作階段都會結束。%1$s 的檔案與已安裝套件會刪除並重新初始化。其他系統的資料會保留。</string>
+    <string name="reset_message_download">先下載 %1$s（%2$d MB），期間仍可使用目前的系統。之後 %1$s 的檔案與已安裝套件會刪除並重新初始化。其他系統的資料會保留。</string>
 
     <string name="settings_login">登入帳號</string>
     <string name="login_auto_choice">自動（優先使用一般使用者）</string>

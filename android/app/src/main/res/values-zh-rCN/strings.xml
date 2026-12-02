@@ -167,8 +167,8 @@
 
     <string name="settings_distro">发行版</string>
     <string name="switch_title">换成 %1$s？</string>
-    <string name="switch_message">所有会话都会结束，rootfs 里的所有文件（包括 /root）都会删除，然后导入 %1$s。</string>
-    <string name="switch_message_download">先在后台下载 %1$s（%2$d MB），这期间照常可以用现在的系统。下载好之后所有会话都会结束，rootfs 里的所有文件（包括 /root）都会删除。</string>
+    <string name="switch_message">所有会话都会结束。%1$s 会保留之前保存的文件和软件包；首次使用时会导入。其他系统的数据会保留。</string>
+    <string name="switch_message_download">先下载 %1$s（%2$d MB），期间仍可使用当前系统。下载完成后，所有会话都会结束，%1$s 会保留之前保存的文件和软件包；首次使用时会导入。其他系统的数据会保留。</string>
     <string name="switch_confirm">继续</string>
     <string name="switch_downloading">正在下载 %1$s：%2$d / %3$d MB，点按取消</string>
     <string name="cancel_download_title">不再下载 %1$s？</string>
@@ -178,8 +178,10 @@
     <string name="switch_failed">无法准备 %1$s：%2$s\n\n已改用 %3$s。</string>
 
     <string name="settings_reset">重置 rootfs</string>
-    <string name="reset_summary">删除所有文件并重新初始化 rootfs</string>
+    <string name="reset_summary">删除当前发行版的文件和已安装软件包，然后重新初始化</string>
     <string name="reset_title">重置 rootfs？</string>
+    <string name="reset_message">所有会话都会结束。%1$s 的文件和已安装软件包会被删除并重新初始化。其他系统的数据会保留。</string>
+    <string name="reset_message_download">先下载 %1$s（%2$d MB），期间仍可使用当前系统。下载完成后，%1$s 的文件和已安装软件包会被删除并重新初始化。其他系统的数据会保留。</string>
 
     <string name="settings_login">登录账号</string>
     <string name="login_auto_choice">自动（优先普通用户）</string>

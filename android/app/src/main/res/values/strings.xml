@@ -169,8 +169,8 @@
 
     <string name="settings_distro">Distribution</string>
     <string name="switch_title">Switch to %1$s?</string>
-    <string name="switch_message">All sessions end and every file in the rootfs, /root included, is deleted. Then %1$s is imported.</string>
-    <string name="switch_message_download">%1$s (%2$d MB) is downloaded first, and you can keep using the current system meanwhile. Then all sessions end and every file in the rootfs, /root included, is deleted.</string>
+    <string name="switch_message">All sessions end. %1$s opens with its saved files and packages; if it is new, it is imported. Other systems and their data are kept.</string>
+    <string name="switch_message_download">%1$s (%2$d MB) is downloaded first; the current system remains available meanwhile. Then all sessions end and %1$s opens with its saved files and packages, or is imported if new. Other systems and their data are kept.</string>
     <string name="switch_confirm">Continue</string>
     <string name="switch_downloading">Downloading %1$s… %2$d / %3$d MB, tap to cancel</string>
     <string name="cancel_download_title">Stop downloading %1$s?</string>
@@ -180,8 +180,10 @@
     <string name="switch_failed">Cannot prepare %1$s: %2$s\n\nUsing %3$s instead.</string>
 
     <string name="settings_reset">Reset rootfs</string>
-    <string name="reset_summary">Delete all files and reinitialize the rootfs</string>
+    <string name="reset_summary">Delete files and installed packages in the current distribution, then reinitialize it</string>
     <string name="reset_title">Reset the rootfs?</string>
+    <string name="reset_message">All sessions end. Files and installed packages in %1$s are deleted, and it is reinitialized. Other systems and their data are kept.</string>
+    <string name="reset_message_download">%1$s (%2$d MB) is downloaded first; the current system remains available meanwhile. Then files and installed packages in %1$s are deleted and it is reinitialized. Other systems and their data are kept.</string>
 
     <string name="settings_login">Login account</string>
     <string name="login_auto_choice">Automatic (prefer a regular user)</string>

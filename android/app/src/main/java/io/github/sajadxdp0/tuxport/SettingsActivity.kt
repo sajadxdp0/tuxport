@@ -650,22 +650,23 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
             .showPrivate()
     }
 
-    /** When the very first import failed (no store), resets to Alpine, as on the first run. */
+    /** Reset the selected distro; other distro stores remain untouched. */
     private fun onReset() {
-        val installed = Rootfs.installed(requireContext()) ?: Rootfs.Distro.ALPINE
-        confirmSwitch(installed, getString(R.string.reset_title))
+        val context = requireContext()
+        val installed = Rootfs.installed(context) ?: Rootfs.importing(context)
+        confirmSwitch(installed, getString(R.string.reset_title), reset = true)
     }
 
-    /**
-     * Confirms before switching to [distro] (a reset switches to the installed one): every file in
-     * the rootfs is deleted.
-     */
-    private fun confirmSwitch(distro: Rootfs.Distro, title: String) {
+    /** Confirms a switch or an explicit reset of [distro]'s store. */
+    private fun confirmSwitch(distro: Rootfs.Distro, title: String, reset: Boolean = false) {
         val download = distro.download
-        val message = if (download != null) {
-            getString(R.string.switch_message_download, distro.label, download.size shr 20)
-        } else {
-            getString(R.string.switch_message, distro.label)
+        val message = when {
+            reset && download != null ->
+                getString(R.string.reset_message_download, distro.label, download.size shr 20)
+            reset -> getString(R.string.reset_message, distro.label)
+            download != null ->
+                getString(R.string.switch_message_download, distro.label, download.size shr 20)
+            else -> getString(R.string.switch_message, distro.label)
         }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(title)
