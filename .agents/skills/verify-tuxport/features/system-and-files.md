@@ -59,7 +59,7 @@ access off.
 
 - The Files provider's external access is off by default and privacy mode can refuse enabling it.
   Preserve that default during ordinary smoke runs.
-- Distribution reset/replacement is destructive to the AVD's guest system. Only exercise it on the
-  dedicated disposable AVD and capture the result before cleanup.
+- Switching distributions keeps each distro's store; resetting deletes only the selected distro's
+  data. Exercise resets only on the dedicated disposable AVD and capture the result before cleanup.
 - Network-dependent Debian download coverage requires
   `-Pandroid.testInstrumentationRunnerArguments.network=true` and downloads about 50 MB.

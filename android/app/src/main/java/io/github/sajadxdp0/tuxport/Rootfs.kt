@@ -28,10 +28,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.write
 
 /**
- * Importing and configuring the rootfs (the android/setup map): Alpine ships in the APK; Settings
- * can download pinned Debian or Termux archives only when selected. The downloaded archive's size
- * and sha256 are fixed here. After import, configuration is written and Alpine/Debian mirrors are
- * probed in the background; Termux uses its own official package repository.
+ * Importing and configuring per-distro rootfs stores (the android/setup map): Alpine ships in the
+ * APK; Settings can download pinned Debian or Termux archives only when needed. Existing installs
+ * migrate their single store to the selected distro on first use.
  */
 internal object Rootfs {
     private const val TAG = "Rootfs"
@@ -158,36 +157,80 @@ internal object Rootfs {
     /** The most times a download on one source continues after breaking off. */
     private const val RESUMES = 5
 
-    /**
-     * The record (SharedPreferences): the installed distro (while there is no store, the one an
-     * import was last started for).
-     */
+    /** The distro selected for the next start or import. */
     private const val KEY_DISTRO = "distro"
+    private const val LEGACY_STORE = "rootfs"
 
     /**
-     * The store's read-write lock. The kernel must be the only user of the store when it opens it;
-     * only then does it do the boot cleanup (emptying `/dev/shm` and `/run`, deleting objects that
-     * were not committed last time); the DocumentsProvider may open the store separately at any
-     * time on binder threads, holding the read lock each time, and starting the kernel or deleting
-     * the store holds the write lock.
+     * The store's read-write lock. The kernel must be the only user of a store when it opens it;
+     * only then does it do boot cleanup (emptying `/dev/shm` and `/run`, deleting objects that were
+     * not committed last time); the DocumentsProvider may open the store separately at any time on
+     * binder threads, holding the read lock each time, and starting the kernel or resetting a store
+     * holds the write lock.
      */
     val access = ReentrantReadWriteLock()
 
-    fun store(context: Context): File = File(context.filesDir, "rootfs")
+    /** The active distro's store, migrating an old single-store install before returning it. */
+    fun store(context: Context): File {
+        val distro = importing(context)
+        migrateLegacyStore(context, distro)
+        return store(context, distro)
+    }
+
+    /** The separate, persistent store for [distro]. */
+    internal fun store(context: Context, distro: Distro): File =
+        File(context.filesDir, "rootfs-${distro.name.lowercase()}")
+
+    /**
+     * Move the pre-0.0.6 single store to the selected distro exactly once. Never replace either
+     * directory if both exist; leaving both intact is safer than choosing or deleting user data.
+     */
+    private fun migrateLegacyStore(context: Context, distro: Distro) {
+        val legacy = File(context.filesDir, LEGACY_STORE)
+        if (!legacy.exists()) return
+        val destination = store(context, distro)
+        if (destination.exists()) {
+            if (!legacy.exists()) return
+            throw IOException("both legacy and ${distro.name} rootfs stores exist; refusing to overwrite either")
+        }
+        if (!legacy.renameTo(destination)) {
+            if (!legacy.exists() && destination.exists()) return
+            throw IOException("cannot preserve the existing rootfs as ${destination.name}")
+        }
+        syncDir(context.filesDir)
+        Log.i(TAG, "migrated legacy rootfs to ${destination.name}")
+    }
 
     /** The store has been imported and configured. */
-    fun isReady(context: Context): Boolean = isReady(store(context))
+    fun isReady(context: Context): Boolean = runCatching { isReady(store(context)) }
+        .onFailure { Log.e(TAG, "cannot preserve the legacy rootfs", it) }
+        .getOrDefault(false)
+
+    /** Whether [distro] already has a persistent store. */
+    fun isReady(context: Context, distro: Distro): Boolean = isReady(store(context, distro))
 
     private fun isReady(store: File) = File(store, "meta.db").exists()
 
     private fun prefs(context: Context) = context.getSharedPreferences("rootfs", Context.MODE_PRIVATE)
 
     /**
-     * The distro installed in the app's store, null while there is no store. Recorded at import
-     * (the record [importing] reads); stores imported before round 190 have no record and count as
-     * Alpine (the app had not been released yet, so only development installs have such stores).
+     * The selected distro; when its store is missing, the one an import was last started for.
+     * Stores from before round 190 have no record and count as Alpine.
      */
+    fun importing(context: Context): Distro {
+        val name = prefs(context).getString(KEY_DISTRO, null)
+        return Distro.entries.firstOrNull { it.name == name } ?: Distro.ALPINE
+    }
+
+    /** Record the active distro before importing, so process death resumes the same system. */
+    @SuppressLint("ApplySharedPref")
+    internal fun selectDistro(context: Context, distro: Distro) {
+        prefs(context).edit(commit = true) { putString(KEY_DISTRO, distro.name) }
+    }
+
+    /** The installed distro is the selected distro when its own store is present. */
     fun installed(context: Context): Distro? = if (isReady(context)) importing(context) else null
+
 
     /** Distributions supported by the host's Android Bionic runtime. */
     fun availableDistros(context: Context): List<Distro> {
@@ -196,35 +239,27 @@ internal object Rootfs {
     }
 
     /**
-     * The distro to import when the app's store is missing: the one an import was last started for
-     * (an import or distro switch the app was killed in, [prepare]), Alpine on the first run.
-     */
-    fun importing(context: Context): Distro {
-        val name = prefs(context).getString(KEY_DISTRO, null)
-        return Distro.entries.firstOrNull { it.name == name } ?: Distro.ALPINE
-    }
-
-    /**
-     * Imports [distro] into store [store] (by default the one the app uses). It is first imported
-     * into a temporary directory and renamed when done, so a kill midway means starting over next
-     * time, with the same distro ([importing]). The verified archive stays in cache ([download])
-     * until the store is in place, so retrying a failed or killed import needs no new download.
+     * Imports [distro] into its own store (or the explicit [store] used by tests). A legacy store
+     * is moved to the previously selected distro before selection changes. Imports use a temporary
+     * sibling directory and rename it into place, so a killed import resumes with the same distro.
      * Blocks; call it on a background thread.
      */
-    @SuppressLint("ApplySharedPref") // The record must be on disk before the import starts
     @Throws(IOException::class)
     fun prepare(
         context: Context,
         distro: Distro,
         progress: (Long, Long) -> Unit = { _, _ -> },
-        store: File = store(context),
+        store: File? = null,
     ) {
-        if (isReady(store)) return
-        // The next launch resumes this distro if the app is killed before the store is in place,
-        // and once the store is there, the record is its own. Only the app's own store has one (the
-        // instrumentation tests import into others)
-        if (store == store(context)) prefs(context).edit(commit = true) { putString(KEY_DISTRO, distro.name) }
-        val tmp = File(store.parentFile, "${store.name}.tmp")
+        val destination = if (store == null) {
+            migrateLegacyStore(context, importing(context))
+            selectDistro(context, distro)
+            this.store(context, distro)
+        } else {
+            store
+        }
+        if (isReady(destination)) return
+        val tmp = File(destination.parentFile, "${destination.name}.tmp")
         tmp.deleteRecursively()
         val archive = archive(context, distro)
         if (distro.download == null) {
@@ -242,11 +277,11 @@ internal object Rootfs {
         configure(context, tmp.path, distro)
         // Sync before the rename: otherwise after a power loss the store could be in place while
         // its files are empty; after the rename, sync the directory too, so what is later written
-        // into the store does not fall back into rootfs.tmp on a power loss and get deleted as an
-        // unfinished import
+        // into the store does not fall back into the temp directory and get deleted as an unfinished
+        // import.
         Native.syncRootfs(tmp.path)
-        if (!tmp.renameTo(store)) throw IOException("cannot move the rootfs into place")
-        syncDir(store.parentFile!!)
+        if (!tmp.renameTo(destination)) throw IOException("cannot move the rootfs into place")
+        syncDir(destination.parentFile!!)
         archive.delete()
     }
 
@@ -1031,9 +1066,18 @@ netns = "host"
 
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
-    /** Deletes the app's store (distro switch, rootfs reset). The kernel must be stopped first. */
-    fun reset(context: Context) = access.write {
-        File(context.filesDir, "rootfs.tmp").deleteRecursively()
-        if (!store(context).deleteRecursively()) Log.w(TAG, "cannot delete all of the rootfs")
+    /** Deletes only [distro]'s store (explicit reset); switching never calls this. */
+    fun reset(context: Context, distro: Distro = importing(context)) = access.write {
+        val destination = store(context, distro)
+        File(context.filesDir, "${destination.name}.tmp").deleteRecursively()
+        if (distro == importing(context)) {
+            // Clean an unfinished import left by the single-store version as well.
+            File(context.filesDir, "$LEGACY_STORE.tmp").deleteRecursively()
+            val legacy = File(context.filesDir, LEGACY_STORE)
+            if (legacy.exists() && !legacy.deleteRecursively()) {
+                Log.w(TAG, "cannot delete all of the legacy rootfs")
+            }
+        }
+        if (!destination.deleteRecursively()) Log.w(TAG, "cannot delete all of ${destination.name}")
     }
 }

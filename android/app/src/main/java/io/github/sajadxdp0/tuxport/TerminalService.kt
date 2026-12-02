@@ -76,9 +76,9 @@ internal class GuestActivity {
  * background while guest processes (services) are still running, and exits only when there are
  * none; the guest's `poweroff` and `halt` mean exit all, and `reboot` restarts the kernel.
  *
- * On the first run the Alpine in the APK is imported; switching distros or resetting the rootfs in
- * Settings downloads in the background first while the old system keeps running, and only once the
- * download is done is the kernel stopped and the store replaced ([switchTo]).
+ * On the first run the Alpine in the APK is imported. Switching distros keeps a separate store for
+ * each one; Settings can explicitly reset only the selected distro. New Debian or Termux archives
+ * download in the background while the old system keeps running.
  */
 class TerminalService : Service() {
 
@@ -246,10 +246,11 @@ class TerminalService : Service() {
     private var transitioning = false
 
     /**
-     * A distro switch whose download finished while the kernel was restarting (a guest reboot):
-     * replaced as soon as the new kernel is up or has failed.
+     * A distro replacement that finished downloading while the kernel was restarting; apply it as
+     * soon as the new kernel is up or has failed.
      */
-    private var pendingReplace: Rootfs.Distro? = null
+    private data class Replacement(val distro: Rootfs.Distro, val resetStore: Boolean)
+    private var pendingReplace: Replacement? = null
 
     /** The kernel handle, 0 before the start. */
     var machine = 0L
@@ -529,16 +530,13 @@ class TerminalService : Service() {
     }
 
     /**
-     * Starts the kernel, importing first when no store is ready: on the first run the Alpine in
-     * the APK (other distros are switched to in Settings); after an import or switch that the app
-     * was killed in, or that failed, the same distro again, its download reused when it is still
-     * in the cache.
+     * Starts the kernel, importing the selected distro first when its own store is missing. The
+     * first run uses Alpine from the APK; a later import resumes the same selected distro.
      */
     private fun startOrImport() = start(if (Rootfs.isReady(this)) null else Rootfs.importing(this))
 
     /**
-     * Starts the kernel; when [distro] is non-null, prepares its rootfs first (the store must
-     * already be deleted).
+     * Starts the kernel; when [distro] is non-null, prepares that distro's persistent store first.
      */
     private fun start(distro: Rootfs.Distro?) {
         startError = null
@@ -611,9 +609,9 @@ class TerminalService : Service() {
         Documents.rootsChanged(this)
         val next = pendingReplace
         if (next != null) {
-            // A distro download finished while this kernel was starting
+            // A distro change finished while this kernel was starting
             pendingReplace = null
-            replace(next)
+            replace(next.distro, next.resetStore)
             return
         }
         updateWakeLock()
@@ -650,27 +648,23 @@ class TerminalService : Service() {
 
     /**
      * The start failed with [e], after preparing [distro]'s rootfs when it is non-null: falls back
-     * to Alpine, replaces the store with a distro downloaded meanwhile, or reports the failure.
+     * to Alpine when a new distro cannot be imported, replaces the store with a pending distro
+     * selection, or reports the failure.
      */
     private fun startFailed(distro: Rootfs.Distro?, e: Throwable) {
         Log.e(TAG, "cannot start", e)
         Diagnostics.record("Cannot start:\n${Log.getStackTraceString(e)}")
         val error = e.message ?: e.toString()
         if (distro != null && distro != Rootfs.Distro.ALPINE && !Rootfs.isReady(this)) {
-            // The import failed while switching to another distro (the download was already
-            // verified, so most likely space ran out) or while resuming one the app was killed
-            // in (its download may have been needed again): the old store is already deleted,
-            // so fall back to the Alpine in the APK rather than leave the user facing an app
-            // that does not work
+            // The import failed; an existing Alpine store remains available as a safe fallback.
             tell(getString(R.string.switch_failed, distro.label, error, Rootfs.Distro.ALPINE.label))
             start(Rootfs.Distro.ALPINE)
         } else {
             val next = pendingReplace
             pendingReplace = null
             if (next != null) {
-                // A distro download finished while this kernel was starting: replacing the store
-                // is also how a failed one is recovered
-                replace(next)
+                // A distro change finished while this kernel was starting.
+                replace(next.distro, next.resetStore)
             } else {
                 progress = null
                 startError = error
@@ -1086,20 +1080,22 @@ class TerminalService : Service() {
     }
 
     /**
-     * Switching distros or resetting the rootfs is possible: the kernel is running, or the start
-     * failed (this is how a broken store is recovered).
+     * Switching distros or resetting the selected rootfs is possible while the kernel is running,
+     * or after a failed start (to recover a broken store).
      */
     val canSwitch: Boolean get() = switching == null && downloader == null && (machine != 0L || startError != null)
 
     /**
-     * Switches to [distro] (from Settings; resetting the rootfs switches to the installed one). The
-     * tarball is first downloaded and verified in the background while the old system keeps
-     * running, which can be cancelled ([cancelSwitch]); only when the download is done are all
-     * sessions ended, the kernel stopped and the store deleted, and the new one imported. If the
-     * download fails the old system stays untouched.
+     * Switches to [distro], preserving its existing store. Resetting passes the currently selected
+     * distro again; only that explicit same-distro operation deletes its store.
      */
     internal fun switchTo(distro: Rootfs.Distro) {
         if (!canSwitch) return
+        val resetStore = distro == Rootfs.importing(this)
+        if (!resetStore && Rootfs.isReady(this, distro)) {
+            replace(distro, resetStore = false)
+            return
+        }
         val sw = Switch(distro)
         switching = sw
         downloader = sw
@@ -1124,9 +1120,9 @@ class TerminalService : Service() {
                 switching = null
                 result.onSuccess {
                     when {
-                        machine != 0L || startError != null -> replace(distro)
+                        machine != 0L || startError != null -> replace(distro, resetStore)
                         // The kernel is restarting (a guest reboot): replace once it is up
-                        starting || transitioning -> pendingReplace = distro
+                        starting || transitioning -> pendingReplace = Replacement(distro, resetStore)
                     }
                 }.onFailure {
                     if (it !is Rootfs.Cancelled) {
@@ -1153,12 +1149,11 @@ class TerminalService : Service() {
     }
 
     /**
-     * After [switchTo] has downloaded: ends all sessions, stops the kernel (there is none if the
-     * start failed), deletes the store and imports [distro]. Stopping the kernel and deleting files
-     * are done on [worker].
+     * Ends all sessions and stops the kernel. A normal switch leaves both stores intact; an
+     * explicit reset deletes only [distro]'s store before it is imported again.
      */
-    private fun replace(distro: Rootfs.Distro) {
-        // The old accounts were all deleted with the store
+    private fun replace(distro: Rootfs.Distro, resetStore: Boolean) {
+        // Login accounts differ between distributions; new tabs return to automatic selection.
         Settings.clearLogin(this)
         transitioning = true
         val m = detach()
@@ -1167,11 +1162,9 @@ class TerminalService : Service() {
         worker.execute {
             if (m != 0L) Native.stop(m)
             mirrorThread?.join()
-            Rootfs.reset(this)
+            if (resetStore) Rootfs.reset(this, distro)
             main.post {
                 transitioning = false
-                // Also after "Exit all" meanwhile: the store is gone, so import the chosen distro
-                // (the start then stops it again) rather than leave the next start to import Alpine
                 start(distro)
             }
         }

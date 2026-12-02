@@ -167,8 +167,8 @@
 
     <string name="settings_distro">ディストリビューション</string>
     <string name="switch_title">%1$sに切り替えますか？</string>
-    <string name="switch_message">すべてのセッションが終了し、/rootを含むrootfs内のすべてのファイルが削除されます。その後、%1$sがインポートされます。</string>
-    <string name="switch_message_download">まず%1$s（%2$d MB）をダウンロードします。その間は現在のシステムを引き続き使用できます。完了後、すべてのセッションが終了し、/rootを含むrootfs内のすべてのファイルが削除されます。</string>
+    <string name="switch_message">すべてのセッションが終了します。%1$sは保存済みのファイルとパッケージを保持し、初回はインポートされます。他のシステムのデータは保持されます。</string>
+    <string name="switch_message_download">%1$s（%2$d MB）を先にダウンロードします。その間、現在のシステムを引き続き使用できます。完了後、すべてのセッションが終了し、%1$sは保存済みのファイルとパッケージを保持します。初回はインポートされます。他のシステムのデータは保持されます。</string>
     <string name="switch_confirm">続行</string>
     <string name="switch_downloading">%1$sをダウンロード中… %2$d / %3$d MB。タップでキャンセル</string>
     <string name="cancel_download_title">%1$sのダウンロードを中止しますか？</string>
@@ -178,8 +178,10 @@
     <string name="switch_failed">%1$sを準備できません：%2$s\n\n代わりに%3$sを使用します。</string>
 
     <string name="settings_reset">rootfsをリセット</string>
-    <string name="reset_summary">すべてのファイルを削除してrootfsを再初期化</string>
+    <string name="reset_summary">現在のディストリビューションのファイルとインストール済みパッケージを削除して再初期化</string>
     <string name="reset_title">rootfsをリセットしますか？</string>
+    <string name="reset_message">すべてのセッションが終了します。%1$sのファイルとインストール済みパッケージを削除して再初期化します。他のシステムのデータは保持されます。</string>
+    <string name="reset_message_download">%1$s（%2$d MB）を先にダウンロードします。その間、現在のシステムを引き続き使用できます。完了後、%1$sのファイルとインストール済みパッケージを削除して再初期化します。他のシステムのデータは保持されます。</string>
 
     <string name="settings_login">ログインアカウント</string>
     <string name="login_auto_choice">自動（一般ユーザーを優先）</string>
