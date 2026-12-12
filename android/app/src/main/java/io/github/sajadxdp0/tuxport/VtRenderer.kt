@@ -173,18 +173,9 @@ internal class VtRenderer(
             // Runs of plain ASCII in one style go out in one call; other cells one at a time
             var runStart = -1
             var runLength = 0
-            var runPaint: Paint? = null
+            var runPaint = paints[0]
             var runColor = 0
             var runDecor = 0
-            fun flush() {
-                if (runLength > 0) {
-                    runPaint!!.color = runColor
-                    c.drawText(runChars, 0, runLength, (runStart * cellWidth).toFloat(), (top + baseline).toFloat(), runPaint!!)
-                    decorate(c, runDecor, runStart, runStart + runLength, top, runColor)
-                }
-                runStart = -1
-                runLength = 0
-            }
             x = 0
             while (x < cols) {
                 val i = base + x
@@ -201,7 +192,10 @@ internal class VtRenderer(
                 val plain = clusters[i] == null && wide == NARROW && a and INVISIBLE == 0 &&
                     (code == 0 || code in 0x20..0x7e)
                 if (plain) {
-                    if (runLength > 0 && (paint !== runPaint || color != runColor || decor != runDecor)) flush()
+                    if (runLength > 0 && (paint !== runPaint || color != runColor || decor != runDecor)) {
+                        drawAsciiRun(c, runStart, runLength, runPaint, runColor, runDecor, top)
+                        runLength = 0
+                    }
                     if (runLength == 0) {
                         runStart = x
                         runPaint = paint
@@ -212,15 +206,26 @@ internal class VtRenderer(
                     x++
                     continue
                 }
-                flush()
+                if (runLength > 0) {
+                    drawAsciiRun(c, runStart, runLength, runPaint, runColor, runDecor, top)
+                    runLength = 0
+                }
                 val span = if (wide == WIDE) 2 else 1
                 if (a and INVISIBLE == 0) drawGlyph(c, i, x, span, top, color, paint)
                 decorate(c, decor, x, x + span, top, color)
                 x += span
             }
-            flush()
+            if (runLength > 0) {
+                drawAsciiRun(c, runStart, runLength, runPaint, runColor, runDecor, top)
+            }
             images.draw(c, VtImages.LAYER_ABOVE_TEXT, top, cellHeight)
         }
+    }
+
+    private fun drawAsciiRun(c: Canvas, start: Int, length: Int, paint: Paint, color: Int, decor: Int, top: Int) {
+        paint.color = color
+        c.drawText(runChars, 0, length, (start * cellWidth).toFloat(), (top + baseline).toFloat(), paint)
+        decorate(c, decor, start, start + length, top, color)
     }
 
     /** A cell's background: a search match's colour, else its own (inverse swaps it with the text's). */
