@@ -66,7 +66,7 @@ helpers in `ExtraKeysView` belong to `android/keys`, and `Ui.kt`, strings/themes
 - `Ui.terminalIconButton` supplies 24 dp white vector artwork tinted with `terminalControlColor`,
   native tooltips/accessibility descriptions, a theme ripple and `KEYBOARD_TAP` haptics. The
   launcher, themed icon, notifications and Files-provider roots share the canonical
-  `ic_tuxport_prompt` mark; `ic_launcher_mark` places it at the README/website coordinates.
+  `ic_tuxport_prompt` mark; `ic_launcher_mark` places it at the README coordinates.
 - A tab shows its number (from 1, by position): the current one in the selected colour above the
   indicator, the others muted, an ended one faded (38% opacity, its indicator too). The current
   tab is scrolled into view after each change, clear of the fade, or to the row's end when less

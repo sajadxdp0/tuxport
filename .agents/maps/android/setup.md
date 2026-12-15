@@ -58,7 +58,7 @@ session consuming their state and events (`android/vt`).
   `ListPreference` choices (login account, screen-off running and cursor shape). Groups: System (distro, login account,
   reset), Android (conditional notification and battery usage actions, running policy, privacy mode, file access), Terminal (CJK characters filling two
   cells, the cursor's shape, whether it blinks, tab-list button visibility, the volume keys switching tabs), Debugging (execution
-  mode and diagnostic export, in all builds) and About (Telegram, project website, privacy policy, licenses, version).
+  mode and diagnostic export, in all builds) and About (support, project, licenses, update check, version).
 - `login.sh` — `sh -c <script> tuxport-login <login> <cwd>`, run as root on each tab's console, or
   without a console with `--refresh-rules`.
 - `profile.sh` — copied verbatim, comments included, into the guest as
@@ -417,9 +417,8 @@ session consuming their state and events (`android/vt`).
     (android/service), and the terminal reads the CJK, volume-key and tab-list visibility values itself
     (android/terminal).
 - About starts with a support link (`https://github.com/sajadxdp0/tuxport/issues`),
-  followed by the project website (`https://github.com/sajadxdp0/tuxport`) and the privacy policy
-  (`https://sajadxdp0.github.io/tuxport/privacy.html`).
-  All three use the shared `link` preference helper, show their URL
+  followed by the project link (`https://github.com/sajadxdp0/tuxport`).
+  Both use the shared `link` preference helper, show their URL
   as the summary and open it with AndroidX `CustomTabsIntent`, without pinning a browser package.
   The support label is non-translatable and used in every locale. A browser without Custom
   Tabs can handle the same VIEW intent; no handler produces the shared `link_no_app` toast.
@@ -430,7 +429,7 @@ session consuming their state and events (`android/vt`).
   (`https://github.com/sajadxdp0/tuxport/releases`) with a VIEW intent; no URL handler shows
   `link_no_app`. Tuxport is not published on Google Play.
 - Service-dependent preferences are disabled before binding, on disconnect and on stopping;
-  notification authorization, battery usage, diagnostic export, support, project website, privacy policy, licenses and version remain usable. All preferences have stable resource-name keys and persistence
+  notification authorization, battery usage, diagnostic export, support, project, licenses and version remain usable. All preferences have stable resource-name keys and persistence
   disabled: they render service values and their change listeners call service setters, never
   writing a second preference store (privacy, notification authorization and battery usage use shared controllers). AndroidX manages row binding, disabled states and
   accessibility; `SwitchPreferenceCompat` binds the Material widget through `switchWidget`.
@@ -465,7 +464,7 @@ session consuming their state and events (`android/vt`).
   proxy); `BuildConfig` (Alpine branch, app version and application ID); the assets; `TerminalService` and its
   `Listener` (Settings); `LicensesActivity` (android/licenses); android/privacy's mode changes,
   export authorization and dialog protection; Material Components and AndroidX (Settings),
-  including AndroidX Browser for Telegram, the project website and privacy policy; android/terminal's NotificationPermission
+  including AndroidX Browser for the support and project links; android/terminal's NotificationPermission
   for shared authorization history and settings navigation, and BatteryOptimization for exemption status and app details.
 
 ## Invariants and gotchas

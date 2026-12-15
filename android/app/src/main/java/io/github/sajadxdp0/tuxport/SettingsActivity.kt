@@ -220,7 +220,6 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
         }
         val support = link(R.string.settings_support, SUPPORT_URL)
         val project = link(R.string.settings_project, PROJECT_URL)
-        val privacyPolicy = link(R.string.settings_privacy_policy, PRIVACY_POLICY_URL)
         val version = action(R.string.settings_version) { onVersion() }.apply {
             summary = BuildConfig.VERSION_NAME
         }
@@ -229,7 +228,7 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
         group(R.string.settings_group_android, notifications, batteryUsage, runPolicy, privacy, fileAccess)
         group(R.string.settings_group_terminal, fillWide, cursorStyle, cursorBlink, tabList, volumeKeys)
         group(R.string.settings_group_debug, tier, export)
-        group(R.string.settings_group_about, support, project, privacyPolicy, licenses, update, version)
+        group(R.string.settings_group_about, support, project, licenses, update, version)
         render()
     }
 
@@ -816,8 +815,6 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
     companion object {
         private const val SUPPORT_URL = "https://github.com/sajadxdp0/tuxport/issues"
         private const val PROJECT_URL = "https://github.com/sajadxdp0/tuxport"
-        private const val PRIVACY_POLICY_URL =
-            "https://sajadxdp0.github.io/tuxport/privacy.html"
         private const val RELEASES_URL = "https://github.com/sajadxdp0/tuxport/releases"
         private const val CHOICE_DIALOG = "settings.choice"
 

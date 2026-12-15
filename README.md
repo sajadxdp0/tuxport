@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="website/dist/favicon.svg" width="72" alt="Tuxport logo">
+  <img src="docs/logo.svg" width="72" alt="Tuxport logo">
 </p>
 
 <h1 align="center">Tuxport</h1>
@@ -10,9 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sajadxdp0/tuxport/releases"><strong>Download</strong></a> ·
-  <a href="https://sajadxdp0.github.io/tuxport/">Website</a> ·
-  <a href="https://sajadxdp0.github.io/tuxport/privacy.html">Privacy policy</a>
+  <a href="https://github.com/sajadxdp0/tuxport/releases"><strong>Download</strong></a>
 </p>
 
 <p align="center">

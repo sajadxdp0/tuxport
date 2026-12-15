@@ -67,7 +67,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   `monospaceMessage` substitutes a styled value into a localized `^1` template with TextUtils,
   leaving the explanation in the dialog's normal font.
 - Brand assets: `ic_tuxport_prompt` is the canonical 24 dp white prompt; `ic_launcher_mark` places
-  it at the README/website coordinates for adaptive/themed icons, while notifications and Files
+  it at the README coordinates for adaptive/themed icons, while notifications and Files
   roots use it unmasked. Action icons stay separate and are tinted at runtime.
 
 ## Public entry points

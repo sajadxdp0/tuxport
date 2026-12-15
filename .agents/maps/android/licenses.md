@@ -41,7 +41,7 @@ instrumentation tests belong to android/tests. This module consumes those assets
 
 ### Catalog, navigation and reading
 
-- Settings' About group has a separate localized Project website action (android/setup); the
+- Settings' About group has a separate localized Project action (android/setup); the
   license summary names GNU AGPL 3.0 or later, with copyright and warranty details in the Tuxport notice.
   Its final Version action is labeled "Version" / "版本号"; android/setup supplies the build
   version summary and Google Play navigation.
