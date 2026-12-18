@@ -207,3 +207,9 @@ jobs:
         env:
           TUXPORT_DBT_REGS: go
         run: target/release/tuxport-bench --runs 3 --skip-tier0 --stats
+      - name: Profile native and translated VM with hardware counters
+        run: |
+          perf stat -r 3 -e cycles,instructions,branches,branch-misses -- \
+            target/release/bench-programs/vm 8000000
+          perf stat -r 3 -e cycles,instructions,branches,branch-misses -- \
+            target/release/tuxport-run --tier 1 target/release/bench-programs/vm 8000000
