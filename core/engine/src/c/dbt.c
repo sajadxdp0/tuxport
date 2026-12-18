@@ -72,7 +72,7 @@ _Static_assert(CODE_CACHE_BYTES <= (UINT64_C(128) << 20), "the offset range of b
 #define TABLE_BITS 19
 #define TABLE_SIZE (1u << TABLE_BITS)
 #define TABLE_LIMIT (TABLE_SIZE / 4 * 3)
-#define JC_BITS 8
+#define JC_BITS 12
 #define JC_SIZE (1u << JC_BITS)
 /* Key of a tombstone in the translation table: misaligned, and lookups exclude misaligned pcs
  * first (table_find_for, emit_lookup), so it is never found. Empty jump-cache entries use jc_empty
@@ -445,7 +445,7 @@ enum { TO_EXIT, TO_REFILL_READ, TO_REFILL_WRITE, TO_LOOKUP, TO_EXIT_FULL };
 
 /* The most bytes and the most accesses one group of accesses sharing a check may cover, and the
  * most groups at once (plan_group) */
-#define GROUP_SPAN 512
+#define GROUP_SPAN 2048
 #define GROUP_MAX 16
 #define GROUP_SLOTS 4
 _Static_assert(sizeof(((struct tuxport_cpu *)0)->dbt_groups) == GROUP_SLOTS * 8, "one slot per group");
