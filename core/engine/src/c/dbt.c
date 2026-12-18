@@ -163,9 +163,9 @@ _Static_assert((MAX_BLOCK_WORDS & BRANCH_MASK) == 0 && MAX_BLOCK_WORDS << REASON
 #define DCZ_BLOCK 64
 #define DCZID_VALUE 4
 
-#define TLB_BITS 12
+#define TLB_BITS 11
 #define TLB_OFF offsetof(struct tuxport_cpu, tlb)
-_Static_assert(TUXPORT_TLB_ENTRIES == 1u << TLB_BITS, "the TLB index is fixed at 12 bits in generated code");
+_Static_assert(TUXPORT_TLB_ENTRIES == 1u << TLB_BITS, "the TLB index width matches generated code");
 _Static_assert(sizeof(struct tuxport_tlb_entry) == 32, "generated code addresses TLB entries as 32 bytes each");
 _Static_assert(TLB_OFF % 16 == 0 && TLB_OFF + 16 <= 504, "the TLB must be addressable by ldp's 7-bit scaled immediate");
 _Static_assert(offsetof(struct tuxport_cpu, dbt_rs) < TLB_OFF, "dbt_rs is also read and written directly with ldr/str");
@@ -446,7 +446,7 @@ enum { TO_EXIT, TO_REFILL_READ, TO_REFILL_WRITE, TO_LOOKUP, TO_EXIT_FULL };
 /* The most bytes and the most accesses one group of accesses sharing a check may cover, and the
  * most groups at once (plan_group) */
 #define GROUP_SPAN 512
-#define GROUP_MAX 64
+#define GROUP_MAX 16
 #define GROUP_SLOTS 4
 _Static_assert(sizeof(((struct tuxport_cpu *)0)->dbt_groups) == GROUP_SLOTS * 8, "one slot per group");
 #define MAX_RELOCS (MAX_STUBS * 2 + 4)

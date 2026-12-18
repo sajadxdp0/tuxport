@@ -15,7 +15,7 @@ pub const PAGE_SIZE: u64 = 4096;
 /// Number of guest virtual address bits.
 pub const VA_BITS: u32 = 48;
 /// Number of software data TLB entries per CPU.
-pub const TLB_ENTRIES: usize = 4096;
+pub const TLB_ENTRIES: usize = 2048;
 /// Number of software instruction-fetch TLB entries per CPU.
 pub const ITLB_ENTRIES: usize = 512;
 

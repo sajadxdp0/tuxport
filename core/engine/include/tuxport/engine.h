@@ -21,7 +21,7 @@
 #define TUXPORT_PAGE_SHIFT 12
 #define TUXPORT_PAGE_SIZE (UINT64_C(1) << TUXPORT_PAGE_SHIFT)
 #define TUXPORT_VA_BITS 48
-#define TUXPORT_TLB_ENTRIES 4096 /* data TLB, direct-mapped */
+#define TUXPORT_TLB_ENTRIES 2048 /* data TLB, direct-mapped */
 #define TUXPORT_ITLB_ENTRIES 512 /* instruction-fetch TLB, used only by Tier 0 */
 
 /* Page permissions, with the same values as Linux's PROT_* */
