@@ -82,33 +82,31 @@ _Static_assert(CODE_CACHE_BYTES <= (UINT64_C(128) << 20), "the offset range of b
 #define FRAME_BYTES 176
 
 /*
- * Host registers: CTX points to struct tuxport_cpu, T0, T1 and T2 are temporaries, SP_HOST holds
- * the guest SP, and JC_BASE keeps the thread's jump-cache base in a stolen register to avoid
- * reloading it at every indirect branch. Which set an instance uses is chosen at creation
- * (tuxport_dbt_new), and routines, translations and templates are all generated for it, so these
- * names can only be used where there is an `x` (struct xlate *). The same-numbered guest
- * registers and X18 are the stolen registers (is_stolen).
+ * Host registers: CTX points to struct tuxport_cpu, T0, T1 and T2 are temporaries, and SP_HOST
+ * holds the guest SP. Which set an instance uses is chosen at creation (tuxport_dbt_new), and
+ * routines, translations and templates are all generated for it, so these names can only be used
+ * where there is an `x` (struct xlate *). The same-numbered guest registers and X18 are the stolen
+ * registers (is_stolen).
  *
  * The Go compiler uses X28 as the current goroutine (g), X27 as the assembler's temporary and X26
  * as the closure context, and the stack check in function prologues uses X16: in a native
  * `go build`, compile spends 15.5% of its execution time on instructions that use the default
  * set's stolen registers (5.2% for gcc's cc1), while X19–X25 together account for less than 1.5%
  * (register allocation starts from the low numbers). So Go programs steal X21–X25 instead (the
- * engine map), and X20 holds JC_BASE.
+ * engine map).
  */
 struct regs {
-    unsigned ctx, t0, t1, t2, sp, jc;
+    unsigned ctx, t0, t1, t2, sp;
 };
 static const struct regs reg_sets[] = {
-    [TUXPORT_DBT_REGS_DEFAULT] = {.ctx = 28, .t0 = 16, .t1 = 17, .t2 = 27, .sp = 26, .jc = 25},
-    [TUXPORT_DBT_REGS_GO] = {.ctx = 25, .t0 = 21, .t1 = 22, .t2 = 23, .sp = 24, .jc = 20},
+    [TUXPORT_DBT_REGS_DEFAULT] = {.ctx = 28, .t0 = 16, .t1 = 17, .t2 = 27, .sp = 26},
+    [TUXPORT_DBT_REGS_GO] = {.ctx = 25, .t0 = 21, .t1 = 22, .t2 = 23, .sp = 24},
 };
 #define CTX (x->d->r->ctx)
 #define T0 (x->d->r->t0)
 #define T1 (x->d->r->t1)
 #define T2 (x->d->r->t2)
 #define SP_HOST (x->d->r->sp)
-#define JC_BASE (x->d->r->jc)
 #define REG_SP 32 /* pseudo register number: guest SP */
 
 /* Exit reasons (returning from translated code to the dispatcher). R_CHAIN_FWD is a forward
@@ -708,8 +706,7 @@ static void emit_add_const(struct xlate *x, unsigned rd, unsigned rn, int64_t im
 /* Whether guest Xr is a stolen register */
 static bool stolen_in(const struct regs *regs, unsigned r)
 {
-    return r == 18 || r == regs->ctx || r == regs->t0 || r == regs->t1 || r == regs->t2 ||
-           r == regs->sp || r == regs->jc;
+    return r == 18 || r == regs->ctx || r == regs->t0 || r == regs->t1 || r == regs->t2 || r == regs->sp;
 }
 #define is_stolen(g) stolen_in(x->d->r, g)
 
@@ -2184,7 +2181,7 @@ static bool translate_branch_sys(struct xlate *x, uint32_t insn, uint64_t pc)
         emit_xreg_to_t0(x, rn);
         if (reg_branch == 0xd63f0000)
             emit_call(x, pc);
-        emit(x, enc_mov(T1, JC_BASE));
+        emit(x, enc_ldr_x(T1, CTX, offsetof(struct tuxport_cpu, dbt_jump_cache)));
         emit(x, enc_ubfx(T2, T0, 2, JC_BITS));
         emit(x, enc_add_lsl(T1, T1, T2, 4));
         emit(x, enc_ldp_x(T2, T1, T1, 0));
@@ -3636,7 +3633,7 @@ static uint32_t *emit_lookup(struct xlate *x, struct tuxport_dbt *d)
     patch_branch(x->wdelta, found[0], here(x));
     patch_branch(x->wdelta, found[1], here(x));
     emit_seq_step(x);
-    emit(x, enc_mov(0, JC_BASE));
+    emit(x, enc_ldr_x(0, CTX, offsetof(struct tuxport_cpu, dbt_jump_cache)));
     emit(x, enc_ubfx(1, T0, 2, JC_BITS));
     emit(x, enc_add_lsl(0, 0, 1, 4));
     emit(x, enc_stp_x(T0, T2, 0, 0));
@@ -3709,7 +3706,6 @@ static void emit_routines(struct tuxport_dbt *d)
     emit_add_const(x, T1, CTX, (int64_t)x0);
     move_guest_regs(x, T1, false);
     emit(x, enc_ldr_x(SP_HOST, CTX, offsetof(struct tuxport_cpu, sp)));
-    emit(x, enc_ldr_x(JC_BASE, CTX, offsetof(struct tuxport_cpu, dbt_jump_cache)));
     emit(x, enc_br(T0));
 
     /* The two entries used by stubs: T1 points to the adr in the stub, and the pc is in the data

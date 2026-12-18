@@ -684,10 +684,10 @@ pub struct DbtStats {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DbtRegs {
-    /// x16, x17, x25–x28: rarely used in compiler-generated code.
+    /// x16, x17, x26–x28: rarely used in compiler-generated code.
     #[default]
     Default,
-    /// x20–x25: Go programs use x16 and x26–x28 heavily (stack checks, closure context, the
+    /// x21–x25: Go programs use x16 and x26–x28 heavily (stack checks, closure context, the
     /// assembler's temporary register, the current goroutine) and these hardly at all.
     Go,
 }
