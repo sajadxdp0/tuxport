@@ -12,6 +12,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      engine_benchmark:
+        description: Run only the engine benchmark on native ARM64 Linux
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +47,7 @@ jobs:
   linux-arm64:
     name: Linux arm64
     needs: changed
-    if: needs.changed.outputs.run == 'true'
+    if: needs.changed.outputs.run == 'true' && inputs.engine_benchmark != true
     # Design doc §13.3: lockstep uses real arm64 hardware as the reference answer
     runs-on: ubuntu-24.04-arm
     steps:
@@ -173,3 +178,27 @@ jobs:
           CC: clang
           CARGO_TARGET_DIR: target/clang
         run: cargo test -p tuxport-engine -p tuxport-lockstep
+  engine-benchmark:
+    name: Engine benchmark (native ARM64)
+    if: github.event_name == 'workflow_dispatch' && inputs.engine_benchmark == true
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+              sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build engine benchmark
+        run: cargo build --release -p tuxport-run -p tuxport-bench
+
+      - name: Measure Tier 1 against native ARM64
+        run: target/release/tuxport-bench --runs 3 --skip-tier0 --stats
