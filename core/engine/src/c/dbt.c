@@ -445,8 +445,8 @@ enum { TO_EXIT, TO_REFILL_READ, TO_REFILL_WRITE, TO_LOOKUP, TO_EXIT_FULL };
 
 /* The most bytes and the most accesses one group of accesses sharing a check may cover, and the
  * most groups at once (plan_group) */
-#define GROUP_SPAN 2048
-#define GROUP_MAX 16
+#define GROUP_SPAN 512
+#define GROUP_MAX 64
 #define GROUP_SLOTS 4
 _Static_assert(sizeof(((struct tuxport_cpu *)0)->dbt_groups) == GROUP_SLOTS * 8, "one slot per group");
 #define MAX_RELOCS (MAX_STUBS * 2 + 4)
