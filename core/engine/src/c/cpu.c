@@ -64,7 +64,8 @@ void tuxport_cpu_init(struct tuxport_cpu *cpu, struct tuxport_mmu *mmu)
     tuxport_cpu_tlb_flush(cpu);
 }
 
-/* Clearing the data TLB on every mmap/munmap is too expensive, so only filled entries are cleared. */
+/* The data TLB has 4096 entries; clearing all of it each time is too expensive when a process
+ * mmaps/munmaps often, so only the filled entries are cleared */
 void tuxport_cpu_tlb_flush(struct tuxport_cpu *cpu)
 {
     for (unsigned w = 0; w < TUXPORT_TLB_ENTRIES / 64; w++) {
