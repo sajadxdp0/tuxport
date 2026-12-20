@@ -5,126 +5,78 @@
 <h1 align="center">Tuxport</h1>
 
 <p align="center">
-  A Linux terminal for Android.<br>
-  Alpine Linux is bundled with the app. No root access required.
+  ARM64 Linux environments in an Android terminal. No root required.
 </p>
 
 <p align="center">
-  <a href="https://github.com/sajadxdp0/tuxport/releases"><strong>Download</strong></a>
+  <a href="https://github.com/sajadxdp0/tuxport/releases/latest"><strong>Download the latest APK</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/sajadxdp0/tuxport/issues">Report an issue</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/terminal.png" width="270" alt="Tuxport running an Alpine Linux shell on Android">
+  <a href="https://github.com/sajadxdp0/tuxport/actions/workflows/android.yml"><img src="https://github.com/sajadxdp0/tuxport/actions/workflows/android.yml/badge.svg?branch=main" alt="Android build status"></a>
+  <a href="https://github.com/sajadxdp0/tuxport/actions/workflows/ci.yml"><img src="https://github.com/sajadxdp0/tuxport/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://img.shields.io/github/v/release/sajadxdp0/tuxport"><img src="https://img.shields.io/github/v/release/sajadxdp0/tuxport" alt="Latest release"></a>
+  <a href="https://github.com/sajadxdp0/tuxport/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sajadxdp0/tuxport" alt="AGPL-3.0-or-later license"></a>
 </p>
 
-## What Tuxport does
+<p align="center">
+  <img src="docs/screenshots/terminal.png" width="300" alt="Tuxport running an Alpine Linux shell on Android">
+</p>
 
-Tuxport runs a complete Linux command line on an unrooted Android phone or
-tablet. Alpine Linux 3.24 ships inside the APK, so the first launch opens a
-root shell without setup, downloads or a rooted device. Debian is available
-from Settings. Termux is offered when the Android host exposes ARM64 Bionic;
-selecting it downloads a verified bootstrap and installs packages from the
-official Termux repository with `pkg`.
+Tuxport runs ARM64 Linux command-line environments on Android 11 and later. Alpine Linux is bundled with the app and ready on first launch. Debian and Termux are available as optional downloads in Settings.
 
-Inside the terminal, the environment is a normal Linux system:
+## Features
 
-- `apk` installs packages from the Alpine repositories, over the phone's
-  network.
-- `pkg` installs Termux packages from the official Termux repository; use
-  `pkg update`, `pkg search <package>`, and `pkg install <package>`.
-- Unmodified ARM64 binaries run as they are: Python, Node.js, Go, Rust,
-  tmux, Vim and the OpenCode CLI.
-- Programs keep running while the screen is off, and notifications report
-  finished commands, bells and listening ports.
-- The terminal is Ghostty's libghostty-vt, with tabs, an extra keys row,
-  scrollback find and safe paste confirmation.
-- Import files or a whole folder from Android into the current distro's home
-  directory. Tuxport uses Android's file picker for the items you choose; it
-  does not request broad all-files access.
-- A privacy lock requires biometrics to reopen the app, and a diagnostic log
-  exporter helps with problems.
-- Check for updates in Settings downloads a newer release's package,
-  and Android's installer takes it from there.
+- **Linux package managers:** use `apk` in Alpine, `apt` in Debian, or `pkg` with Termux's official repositories.
+- **ARM64 Linux tools:** run standard Linux binaries and development tools, including Python, Node.js, Go, Rust, tmux, and Vim.
+- **A capable terminal:** tabs, scrollback search, an extra-keys row, and safe-paste confirmation, powered by Ghostty's `libghostty-vt`.
+- **Background sessions:** commands can continue while the screen is off; notifications report completed commands and listening ports.
+- **Local files:** import selected files or folders through Android's system picker. Tuxport does not request all-files storage access.
+- **Privacy and diagnostics:** optional biometric lock and diagnostic-log export.
 
-The execution mode is selectable. The default translates guest instructions
-into native code for speed. An interpreter mode runs every instruction step
-by step and exists for troubleshooting.
+## Install and use
+
+Download the ARM64 APK from the [latest GitHub release](https://github.com/sajadxdp0/tuxport/releases/latest). Tuxport does not require a rooted device.
+
+Launch the app to open Alpine. Choose Debian or Termux from Settings if you need another environment. Install packages with the manager for the selected distro:
+
+```sh
+# Alpine
+apk update
+apk add python3
+
+# Debian
+apt update
+apt install python3
+
+# Termux
+pkg update
+pkg install python
+```
+
+Tuxport uses Android's Storage Access Framework for file import. Android grants access only to the items you select; there is no broad storage permission to enable.
 
 ## How it works
 
-Tuxport executes unmodified ARM64 Linux binaries inside the Android app
-process. A CPU engine translates ARM64 instructions into ARM64 code and
-interprets the instructions it does not translate. A user-space kernel
-implements the Linux system calls, and the terminal runs on Ghostty's
-libghostty-vt.
-
-## Requirements
-
-Android 11 or later on a 64-bit ARM device.
+Tuxport runs Linux programs inside the Android app process. Its CPU engine translates guest ARM64 instructions, a user-space kernel implements Linux system calls, and `libghostty-vt` renders the terminal. The fast translation engine is the default; an interpreter mode is available for troubleshooting.
 
 ## Development
 
-Requirements: JDK 17 or later, the Android SDK with platform 37 and NDK
-29.0.14206865, Rust through rustup (`rust-toolchain.toml` pins the version),
-`cargo install cargo-ndk --locked`, and Zig 0.17.x on `PATH` or as `zig.path`
-in `android/local.properties`.
-
-From the repository root:
+See the [Android development guide](android/README.md) for toolchain requirements, signing, build variants, and device tests. After installing the prerequisites, fetch the bundled sources and build from the repository root:
 
 ```sh
-scripts/fetch-rootfs      # Alpine minirootfs and the bundled packages
-scripts/fetch-ghostty     # libghostty-vt source and its Zig packages
+scripts/fetch-rootfs
+scripts/fetch-ghostty
 
 cd android
-./gradlew installDebug                # build and install on a device
-./gradlew assembleRelease             # release APK with R8 shrinking
-./gradlew connectedDebugAndroidTest   # instrumentation tests on a device
+./gradlew assembleDebug lintDebug
+./gradlew connectedDebugAndroidTest
 ```
 
-Release signing: create a keystore and point the build at it through
-`android/local.properties` (gitignored):
-
-```properties
-signing.storeFile=/absolute/path/tuxport-release.keystore
-signing.storePassword=...
-signing.keyAlias=tuxport
-signing.keyPassword=...
-```
-
-Without these entries the release build falls back to the debug key, so
-builds on machines without the keystore keep working. Keep the keystore
-and its password private and backed up: it is what future releases must
-be signed with to install over this one.
-
-The Rust workspace tests need an ARM64 Linux host or container.
-`scripts/dev cargo test --workspace` runs them in the project container.
-On an x86 host the container runs emulated: expect everything to be slow,
-and network-heavy flows (mirror probes, `npm`, the differential suite's
-package installs) to stall; use real ARM64 hardware or CI for those.
-
-`scripts/fetch-rootfs` from the repository root brings in the Alpine
-minirootfs and the bundled packages. `scripts/difftest <case>` reruns one
-differential case; the `Difftest` workflow does it on a runner.
-
-Two of the checks are environment-sensitive. The kernel's
-`resets_and_dead_listeners_do_not_spin` test is timing-based and can fail
-once on a loaded runner, passing on rerun. The differential suite in
-`Full tests` compares sysctl state with the host kernel, which changes
-with runner image updates, so a nightly failure there is worth a rerun
-of the single case first; `Difftest` above does that on demand.
-
-## Documentation
-
-- [Architecture overview](docs/design/README.md) and the
-  [module index](.agents/MODULES.md) for navigating the source.
-- [Module maps](.agents/maps) for current behavior and tests.
-- Coding agents should start with [AGENTS.md](AGENTS.md).
+The [architecture overview](docs/design/README.md) describes the kernel, execution engine, and project structure.
 
 ## License
 
-Tuxport is Copyright (C) 2026 Sajad, licensed under the
-[GNU Affero General Public License, version 3 or later](LICENSE).
-
-Bundled third-party software keeps its own licenses: libghostty-vt and its
-dependencies, JetBrains Mono, and the Alpine Linux packages. Read them in
-Settings, under Open source licenses.
+Tuxport is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE). Bundled third-party components retain their own licenses, available in the app under **Open source licenses**.
