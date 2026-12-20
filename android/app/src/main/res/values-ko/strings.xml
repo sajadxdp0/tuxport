@@ -135,6 +135,9 @@
 
     <!-- File import -->
     <string name="import_files">파일 가져오기</string>
+    <string name="import_storage">Android에서 가져오기</string>
+    <string name="import_folder">폴더 가져오기</string>
+    <string name="import_storage_message">선택한 파일은 현재 배포판의 홈 디렉터리에 복사되고, 선택한 폴더는 내용과 함께 가져옵니다. Android는 선택한 항목에만 접근을 허용하며 모든 파일 접근 권한은 요청하지 않습니다.</string>
     <string name="importing_files">파일 가져오는 중…</string>
     <string name="import_file_name">가져온 파일</string>
     <string name="import_file_failed">%1$s 가져오기 실패: %2$s</string>

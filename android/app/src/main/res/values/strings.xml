@@ -137,6 +137,9 @@
 
     <!-- File import -->
     <string name="import_files">Import files</string>
+    <string name="import_storage">Import from Android</string>
+    <string name="import_folder">Import a folder</string>
+    <string name="import_storage_message">Choose files to copy into the current distro’s home directory, or import a folder and its contents. Android grants access only to what you select; Tuxport does not request access to all files.</string>
     <string name="importing_files">Importing files…</string>
     <string name="import_file_name">Imported file</string>
     <string name="import_file_failed">Could not import %1$s: %2$s</string>

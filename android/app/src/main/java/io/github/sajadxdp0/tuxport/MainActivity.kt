@@ -57,6 +57,9 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         files.selected(uris)
     }
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        files.folderSelected(uri)
+    }
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         updatePermissionPrompts()
     }
@@ -393,11 +396,30 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     private fun importFiles() {
         val s = service ?: return
         if (Privacy.locked(this) || s.machine == 0L) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.import_storage)
+            .setMessage(R.string.import_storage_message)
+            .setPositiveButton(R.string.import_files) { _, _ -> pickFilesFromDevice() }
+            .setNegativeButton(R.string.import_folder) { _, _ -> pickFolderFromDevice() }
+            .showPrivate()
+    }
+
+    private fun pickFilesFromDevice() {
         if (!files.begin(Settings.login(this))) return
         try {
             pickFiles.launch(arrayOf("*/*"))
         } catch (_: ActivityNotFoundException) {
             files.selected(emptyList())
+            showToast(getString(R.string.import_picker_missing), long = true)
+        }
+    }
+
+    private fun pickFolderFromDevice() {
+        if (!files.begin(Settings.login(this))) return
+        try {
+            pickFolder.launch(null)
+        } catch (_: ActivityNotFoundException) {
+            files.folderSelected(null)
             showToast(getString(R.string.import_picker_missing), long = true)
         }
     }

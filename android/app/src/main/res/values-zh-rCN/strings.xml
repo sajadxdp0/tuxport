@@ -135,6 +135,9 @@
 
     <!-- File import -->
     <string name="import_files">导入文件</string>
+    <string name="import_storage">从 Android 导入</string>
+    <string name="import_folder">导入文件夹</string>
+    <string name="import_storage_message">选择文件后会复制到当前发行版的主目录；也可选择文件夹并导入其中的内容。Android 仅授予所选内容的访问权限；Tuxport 不会请求访问所有文件。</string>
     <string name="importing_files">正在导入文件…</string>
     <string name="import_file_name">导入的文件</string>
     <string name="import_file_failed">无法导入 %1$s：%2$s</string>

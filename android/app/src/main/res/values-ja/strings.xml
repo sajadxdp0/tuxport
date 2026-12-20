@@ -135,6 +135,9 @@
 
     <!-- File import -->
     <string name="import_files">ファイルをインポート</string>
+    <string name="import_storage">Androidからインポート</string>
+    <string name="import_folder">フォルダをインポート</string>
+    <string name="import_storage_message">ファイルは現在のディストリビューションのホームディレクトリにコピーされます。フォルダを選ぶと、その中身もインポートされます。Android は選択した項目だけへのアクセスを許可し、すべてのファイルへのアクセス権は要求しません。</string>
     <string name="importing_files">ファイルをインポート中…</string>
     <string name="import_file_name">インポートしたファイル</string>
     <string name="import_file_failed">%1$sをインポートできません：%2$s</string>
