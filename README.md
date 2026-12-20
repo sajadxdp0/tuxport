@@ -50,6 +50,18 @@ Tuxport runs ARM64 Linux command-line environments on Android 11 and later. Alpi
       <sub>Import selected files or a folder through Android's picker.</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/screenshots/debian-package-install.png" width="260" alt="Debian 13 installing the hello package and printing Hello, world! in Tuxport">
+      <br><strong>Debian package install</strong><br>
+      <sub>Install <code>hello</code> with <code>apt</code> and run it.</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/screenshots/termux-package-install.png" width="260" alt="Termux installing the tree package with pkg and printing its version in Tuxport">
+      <br><strong>Termux package install</strong><br>
+      <sub>Install <code>tree</code> with <code>pkg</code> and run <code>tree --version</code>.</sub>
+    </td>
+  </tr>
 </table>
 
 ## Install and use
