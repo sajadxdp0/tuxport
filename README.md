@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sajadxdp0/tuxport/releases/latest"><strong>Download the latest APK</strong></a>
+  <a href="https://github.com/sajadxdp0/tuxport/releases/latest">
+    <img src="https://img.shields.io/github/v/release/sajadxdp0/tuxport?label=Download%20the%20latest%20APK&amp;style=for-the-badge&amp;logo=android&amp;logoColor=white&amp;color=3ddc84" alt="Download the latest APK">
+  </a>
   &nbsp;·&nbsp;
   <a href="https://github.com/sajadxdp0/tuxport/issues">Report an issue</a>
 </p>
@@ -17,13 +19,10 @@
 <p align="center">
   <a href="https://github.com/sajadxdp0/tuxport/actions/workflows/android.yml"><img src="https://github.com/sajadxdp0/tuxport/actions/workflows/android.yml/badge.svg?branch=main" alt="Android build status"></a>
   <a href="https://github.com/sajadxdp0/tuxport/actions/workflows/ci.yml"><img src="https://github.com/sajadxdp0/tuxport/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://img.shields.io/github/v/release/sajadxdp0/tuxport"><img src="https://img.shields.io/github/v/release/sajadxdp0/tuxport" alt="Latest release"></a>
+
   <a href="https://github.com/sajadxdp0/tuxport/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sajadxdp0/tuxport" alt="AGPL-3.0-or-later license"></a>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/terminal.png" width="300" alt="Tuxport running an Alpine Linux shell on Android">
-</p>
 
 Tuxport runs ARM64 Linux command-line environments on Android 11 and later. Alpine Linux is bundled with the app and ready on first launch. Debian and Termux are available as optional downloads in Settings.
 
@@ -35,6 +34,23 @@ Tuxport runs ARM64 Linux command-line environments on Android 11 and later. Alpi
 - **Background sessions:** commands can continue while the screen is off; notifications report completed commands and listening ports.
 - **Local files:** import selected files or folders through Android's system picker. Tuxport does not request all-files storage access.
 - **Privacy and diagnostics:** optional biometric lock and diagnostic-log export.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/screenshots/terminal.png" width="260" alt="Alpine Linux terminal session in Tuxport">
+      <br><strong>Alpine terminal</strong><br>
+      <sub>Bundled Alpine, tabs, and the extra-keys row.</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/screenshots/import-dialog.png" width="260" alt="Tuxport Android import dialog with file and folder options">
+      <br><strong>Android file import</strong><br>
+      <sub>Import selected files or a folder through Android's picker.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Install and use
 
