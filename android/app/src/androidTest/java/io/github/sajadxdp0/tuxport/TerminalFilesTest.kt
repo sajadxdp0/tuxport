@@ -1,5 +1,6 @@
 package io.github.sajadxdp0.tuxport
 
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,6 +54,67 @@ class TerminalFilesTest {
         assertEquals("/root/资料 100% (1).bin", second)
         assertArrayEquals(bytes, Native.readFile(store, first))
         assertArrayEquals(byteArrayOf(9), Native.readFile(store, second))
+    }
+
+    @Test
+    fun importsSelectedFolderTreeIntoHomePreservingNestedPaths() {
+        val tree = object : TerminalFiles.TreeSource {
+            override fun root() = TerminalFiles.TreeEntry(
+                "root", "Backup", android.provider.DocumentsContract.Document.MIME_TYPE_DIR,
+            )
+            override fun children(documentId: String) = when (documentId) {
+                "root" -> listOf(
+                    TerminalFiles.TreeEntry("top", "top.txt", "text/plain"),
+                    TerminalFiles.TreeEntry("nested", "nested folder", android.provider.DocumentsContract.Document.MIME_TYPE_DIR),
+                    TerminalFiles.TreeEntry("empty", "empty folder", android.provider.DocumentsContract.Document.MIME_TYPE_DIR),
+                )
+                "nested" -> listOf(TerminalFiles.TreeEntry("binary", "资料 100%.bin", "application/octet-stream"))
+                "empty" -> listOf(TerminalFiles.TreeEntry("empty-file", "empty.txt", "text/plain"))
+                else -> error("unexpected document $documentId")
+            }
+
+            override fun open(documentId: String): InputStream = when (documentId) {
+                "top" -> ByteArrayInputStream("top level".toByteArray())
+                "binary" -> ByteArrayInputStream(byteArrayOf(0, 1, -1, 42))
+                "empty-file" -> ByteArrayInputStream(byteArrayOf())
+                else -> error("unexpected file $documentId")
+            }
+        }
+
+        val result = TerminalFiles.copyFolderIntoHome(store, account, tree)
+
+        assertEquals(listOf("/root/Backup"), result.paths)
+        assertTrue(result.failures.isEmpty())
+        assertArrayEquals("top level".toByteArray(), Native.readFile(store, "/root/Backup/top.txt"))
+        assertArrayEquals(byteArrayOf(0, 1, -1, 42), Native.readFile(store, "/root/Backup/nested folder/资料 100%.bin"))
+        assertArrayEquals(byteArrayOf(), Native.readFile(store, "/root/Backup/empty folder/empty.txt"))
+    }
+
+    @Test
+    fun keepsReadableFilesWhenAnotherProviderEntryCannotBeOpened() {
+        val tree = object : TerminalFiles.TreeSource {
+            override fun root() = TerminalFiles.TreeEntry(
+                "root", "Backup", android.provider.DocumentsContract.Document.MIME_TYPE_DIR,
+            )
+            override fun children(documentId: String) = listOf(
+                TerminalFiles.TreeEntry("broken", "broken.txt", "text/plain"),
+                TerminalFiles.TreeEntry("good", "good.txt", "text/plain"),
+            )
+
+            override fun open(documentId: String): InputStream = when (documentId) {
+                "broken" -> throw IOException("Source is unavailable")
+                "good" -> "good".byteInputStream()
+                else -> error("unexpected file $documentId")
+            }
+        }
+
+        val result = TerminalFiles.copyFolderIntoHome(store, account, tree)
+
+        assertEquals(listOf("/root/Backup"), result.paths)
+        assertEquals(1, result.failures.size)
+        assertTrue(result.failures.single().contains("broken.txt"))
+        assertTrue(result.failures.single().contains("Source is unavailable"))
+        assertArrayEquals("good".toByteArray(), Native.readFile(store, "/root/Backup/good.txt"))
     }
 
     @Test
@@ -126,6 +188,17 @@ class TerminalFilesTest {
             assertNull(Native.readFile(store, "/root/injected"))
         } finally {
             Native.stop(machine)
+        }
+    }
+
+    @Test
+    fun cancellingFolderSelectionReleasesImportState() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val files = TerminalFiles(context.applicationContext as Application)
+            assertTrue(files.begin("root"))
+            files.folderSelected(null)
+            assertFalse(files.occupied)
+            assertFalse(files.importSelected())
         }
     }
 

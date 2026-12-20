@@ -38,6 +38,9 @@ Inside the terminal, the environment is a normal Linux system:
   finished commands, bells and listening ports.
 - The terminal is Ghostty's libghostty-vt, with tabs, an extra keys row,
   scrollback find and safe paste confirmation.
+- Import files or a whole folder from Android into the current distro's home
+  directory. Tuxport uses Android's file picker for the items you choose; it
+  does not request broad all-files access.
 - A privacy lock requires biometrics to reopen the app, and a diagnostic log
   exporter helps with problems.
 - Check for updates in Settings downloads a newer release's package,

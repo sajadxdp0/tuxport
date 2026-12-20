@@ -29,6 +29,9 @@
          install the package it just downloaded; Android keeps the switch itself, off by default -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- File and folder imports use the Storage Access Framework; Android grants access to the
+         user's selections, so no broad external-storage permission is needed. -->
+
     <!-- localeConfig enables the system language picker on Android 13+; older versions ignore it. -->
     <application
             android:name=".MainApplication"

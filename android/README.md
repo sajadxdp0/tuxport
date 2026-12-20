@@ -25,6 +25,18 @@ The Gradle project for the Android shell (design doc §3 and the `android/*` map
   shell keeps its controlling terminal and job control). `Native` is the JNI interface to
   `libtuxport.so`, which is built from `hosts/android` with cargo-ndk.
 
+### Local files
+
+The terminal bar's **Import from Android** action uses Android's Storage Access
+Framework to copy selected files or a selected folder tree into the current
+distro's login home directory. It does not request `READ_EXTERNAL_STORAGE`,
+`WRITE_EXTERNAL_STORAGE` or `MANAGE_EXTERNAL_STORAGE`; Android grants access
+only to the user's selection. Folder imports preserve subdirectories, avoid
+overwriting existing files, and report individual copy failures while keeping
+successful items. The existing **Allow other apps to access files** setting
+exposes Tuxport's home through Android's file picker; it is a separate,
+opt-in permission.
+
 ## Building
 
 Requirements: the Android SDK with NDK 29.0.14206865, JDK 17 or later,

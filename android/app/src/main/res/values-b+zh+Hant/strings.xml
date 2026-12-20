@@ -135,6 +135,9 @@
 
     <!-- File import -->
     <string name="import_files">匯入檔案</string>
+    <string name="import_storage">從 Android 匯入</string>
+    <string name="import_folder">匯入資料夾</string>
+    <string name="import_storage_message">選取的檔案會複製到目前發行版的家目錄；也可選取資料夾並匯入其中的內容。Android 只會授權存取您選取的項目；Tuxport 不會要求存取所有檔案。</string>
     <string name="importing_files">正在匯入檔案…</string>
     <string name="import_file_name">匯入的檔案</string>
     <string name="import_file_failed">無法匯入 %1$s：%2$s</string>

@@ -164,7 +164,7 @@ internal class TabBarView(context: Context, private val target: Target) : FrameL
     ) { target.closeCurrent() }
 
     private val importButton = context.terminalIconButton(
-        R.drawable.ic_import, R.string.import_files, mutedColor,
+        R.drawable.ic_import, R.string.import_storage, mutedColor,
     ) { target.importFiles() }
 
     /**
