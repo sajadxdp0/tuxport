@@ -1,6 +1,7 @@
 package io.github.sajadxdp0.tuxport
 
 import android.net.ConnectivityManager
+import android.os.Build
 import android.provider.DocumentsContract
 import android.system.Os
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,10 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
@@ -1032,6 +1037,7 @@ class MachineTest {
                 account = "termux",
             )
             assertFalse(output, output.contains("libc: Found user/group name"))
+            assertFalse(output, output.contains("__bionic_open_tzdata"))
             assertTrue(output, output.contains("uid=1000"))
             assertTrue(output, output.contains("PREFIX=/data/data/com.termux/files/usr"))
             assertTrue(output, output.contains("Usage: pkg"))
@@ -1040,12 +1046,40 @@ class MachineTest {
             assertTrue(output, output.contains("pkg help"))
             assertTrue(output, output.contains("Hello, world!"))
 
-            val auto = login(machine, "id; pwd; hello; exit\n")
+            // Simulate a 0.0.10 store: cached Bionic libraries but no timezone database.
+            Native.stop(machine)
+            machine = 0L
+            Native.browseRemove(store.path, "/apex", "/apex/com.android.tzdata/etc/tz/tzdata")
+            Native.writeFile(
+                store.path, "/data/data/com.termux/files/.tuxport-bionic-runtime",
+                "3:${Build.FINGERPRINT}".toByteArray(), 420, true,
+            )
+            Rootfs.ensureTermuxRuntime(context, store.path, runtimeRoot)
+            machine = Native.start(store.path, 1)
+            val auto = login(
+                machine,
+                "id; pwd; hello; date -d @1704067200 +%FT%T%z; date -u -d @1704067200 +%FT%T%z; " +
+                    "TZ=America/New_York date -d @1704067200 +%FT%T%z; " +
+                    "TZ=America/New_York date -d @1719792000 +%FT%T%z; " +
+                    "TZ=Asia/Kolkata date -d @1704067200 +%FT%T%z; exit\n",
+            )
+            val local = Instant.ofEpochSecond(1704067200).atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ssxx", Locale.ROOT))
+            assertFalse(auto, auto.contains("__bionic_open_tzdata"))
+            assertTrue(
+                auto,
+                plain(auto).contains(
+                    "$local\n2024-01-01T00:00:00+0000\n2023-12-31T19:00:00-0500\n" +
+                        "2024-06-30T20:00:00-0400\n2024-01-01T05:30:00+0530\n",
+                ),
+            )
             assertFalse(auto, auto.contains("libc: Found user/group name"))
             assertTrue(auto, auto.contains("uid=1000"))
             assertTrue(auto, auto.contains("/data/data/com.termux/files/home\n"))
             assertTrue(auto, auto.contains("Hello, world!"))
-            val root = login(machine, "id; pwd; exit\n", account = "root")
+            val root = login(machine, "id; pwd; date -d @1704067200 +%FT%T%z; exit\n", account = "root")
+            assertFalse(root, root.contains("__bionic_open_tzdata"))
+            assertTrue(root, root.contains("$local\n"))
             assertFalse(root, root.contains("libc: Found user/group name"))
             assertTrue(root, root.contains("uid=0"))
             assertTrue(root, root.contains("/root\n"))

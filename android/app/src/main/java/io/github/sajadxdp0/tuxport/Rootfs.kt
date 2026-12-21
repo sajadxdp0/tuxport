@@ -2,6 +2,7 @@ package io.github.sajadxdp0.tuxport
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.icu.util.TimeZone
 import android.os.Build
 import android.system.ErrnoException
 import android.system.Os
@@ -49,7 +50,8 @@ internal object Rootfs {
     private const val TERMUX_ACCOUNTS = "root:x:0:0:root:/root:/bin/bash\n" +
         "termux:x:$TERMUX_UID:$TERMUX_UID:Termux user:$TERMUX_FILES/home:$TERMUX_PREFIX/bin/bash\n"
     private const val TERMUX_RUNTIME_MARKER = "$TERMUX_FILES/.tuxport-bionic-runtime"
-    private const val TERMUX_RUNTIME_VERSION = "3"
+    private const val TERMUX_RUNTIME_VERSION = "4"
+    private const val TERMUX_TZDATA = "/apex/com.android.tzdata/etc/tz/tzdata"
 
     private data class RuntimeFile(
         val source: String,
@@ -295,8 +297,9 @@ internal object Rootfs {
         store: String = store(context).path,
         runtimeRoot: File = File("/"),
     ) {
-        val fingerprint = "$TERMUX_RUNTIME_VERSION:${Build.FINGERPRINT}"
-        if (Native.readFile(store, TERMUX_RUNTIME_MARKER)?.contentEquals(fingerprint.toByteArray()) == true) return
+        // The timezone module can update independently of the Android system image.
+        val marker = "$TERMUX_RUNTIME_VERSION:${Build.FINGERPRINT}:${TimeZone.getTZDataVersion()}".toByteArray()
+        if (Native.readFile(store, TERMUX_RUNTIME_MARKER).contentEquals(marker)) return
         if (!isArm64Elf(File(runtimeRoot, "apex/com.android.runtime/bin/linker64"))) {
             throw IOException("Termux requires ARM64 Android Bionic system libraries")
         }
@@ -308,8 +311,18 @@ internal object Rootfs {
             }
             Native.writeFile(store, runtime.destination, source.readBytes(), runtime.mode, true)
         }
+        // Bionic reads one packed database, not individual zoneinfo files. It is independent
+        // of the CPU ABI, so even a foreign linker fixture uses this device's timezone rules.
+        val legacy = File("/data/misc/zoneinfo/current/tzdata")
+        val module = File(TERMUX_TZDATA)
+        val tzdata = when {
+            Build.VERSION.SDK_INT < 34 && legacy.canRead() -> legacy
+            module.canRead() -> module
+            else -> File("/system/usr/share/zoneinfo/tzdata")
+        }
+        Native.writeFile(store, TERMUX_TZDATA, tzdata.readBytes(), 420, true)
         migrateTermuxAccounts(store)
-        Native.writeFile(store, TERMUX_RUNTIME_MARKER, fingerprint.toByteArray(), 420, true)
+        Native.writeFile(store, TERMUX_RUNTIME_MARKER, marker, 420, true)
     }
 
     /**

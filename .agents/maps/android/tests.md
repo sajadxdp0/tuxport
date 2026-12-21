@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-15 (split out of the android/native full mapping of 2026-11-10; the boundary was checked against the source at the split)
 >
-> Maintained: 2026-12-21 (targeted verification only since the full mapping; latest change: Termux logins and account migration coverage)
+> Maintained: 2026-12-22 (targeted verification only since the full mapping; latest change: Termux timezone conversion and runtime upgrade coverage)
 
 ## Responsibilities
 
@@ -100,7 +100,9 @@ debug variant, manifest and network-security configuration belong to `android/bu
 - `MachineTest.termuxPkgInstallsExecutablePackages` imports the pinned Termux ZIP into a separate
   store, installs the host Bionic runtime, logs in as uid 1000, then runs `pkg update`,
   `pkg install hello` and the installed executable. It checks named, automatic and root logins
-  for Bionic account warnings. It requires `network=true`, `termux=true`, and an ARM64 Bionic
+  for Bionic account and timezone warnings. After recreating a pre-tzdata runtime it checks
+  local time, UTC, New York winter and summer offsets, and Kolkata's half-hour offset.
+  It requires `network=true`, `termux=true`, and an ARM64 Bionic
   fixture on x86_64 AVDs. `RootfsStoreTest` exercises stock and edited Termux account files on
   upgrade using a separate context and store on ARM64 Android.
 - The hooks need the debug variant (`test-hooks`) and `TUXPORT_TEST_HOOKS=1`, which the tests set

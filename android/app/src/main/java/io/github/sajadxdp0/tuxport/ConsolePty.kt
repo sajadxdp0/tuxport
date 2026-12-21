@@ -1,6 +1,7 @@
 package io.github.sajadxdp0.tuxport
 
 import android.content.Context
+import java.util.TimeZone
 
 /**
  * The PTY of one terminal tab ([VtSession]): a console in the kernel with a login shell running on
@@ -63,10 +64,11 @@ internal class ConsolePty(
 
         /**
          * The argv for running the login script as root
-         * (`sh -c script tuxport-login account directory`).
+         * (`sh -c script tuxport-login account directory timezone`). Read the device zone at
+         * each login so a new Termux tab picks up changes without restarting the guest.
          */
         fun argv(script: String, login: String, cwd: String? = null) =
-            arrayOf("sh", "-c", script, "tuxport-login", login, cwd.orEmpty())
+            arrayOf("sh", "-c", script, "tuxport-login", login, cwd.orEmpty(), TimeZone.getDefault().id)
 
         val ENVIRONMENT = arrayOf(
             "HOME=/root",
