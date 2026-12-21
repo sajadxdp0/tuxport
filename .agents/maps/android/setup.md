@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-15 (full mapping: 4 research concerns; 12 claims checked by an independent verifier — 8 confirmed and 4 qualified below)
 >
-> Maintained: 2026-12-01 (Termux bootstrap ZIP, Bionic integration and package flow added)
+> Maintained: 2026-12-21 (targeted verification only since the full mapping; latest change: Termux login account storage and upgrade)
 
 ## Responsibilities
 
@@ -41,7 +41,7 @@ session consuming their state and events (`android/vt`).
 
 - `Rootfs` — object: `Distro` (`ALPINE`, `DEBIAN`, `TERMUX`: label, download, mirrors and probe),
   `Download` (urls, sha256, size), `Cancelled`, private `Oversize` and `Account` (name, uid, gid,
-  home from `/etc/passwd`), plus the store lock.
+  home from the distro's login file), plus the store lock.
   - `ALPINE`: bundled branch, no download; Alpine mirrors are URLs ending in `/alpine`.
   - `DEBIAN`: pinned Debian 13 tarball; mirror hosts are probed over HTTPS.
   - `TERMUX`: pinned official ARM64 bootstrap ZIP; no mirror probe, packages come from the
@@ -166,10 +166,15 @@ session consuming their state and events (`android/vt`).
 
 - The ZIP importer rejects absolute paths, NUL bytes and `..`; it imports files beneath the
   Termux prefix with uid/gid 1000, applies `SYMLINKS.txt` inside the store, and creates root
-  symlinks, `/root`, the Termux home/cache directories and account files.
+  symlinks, `/root` and the Termux home/cache directories.
 - `Native.readFile`/`writeFile` do not follow symlinks, so host configuration maps `/etc`, `/usr`,
   `/bin`, `/lib`, `/var`, `/tmp` and `/home` to physical store paths. Kernel resolver setup leaves
   a symlinked `/etc` alone; Termux receives its DNS stub file in the prefix.
+- `configure` writes the root and termux login records to `$PREFIX/etc/tuxport.passwd`, not
+  Android's `/etc/passwd` and `/etc/group`, which Bionic expects to contain `system_` names.
+  During runtime refresh, `ensureTermuxRuntime` renames the stock legacy passwd without replacing
+  an existing destination and removes only the stock group file. Edited files stay in place;
+  `login.sh` and `Rootfs` prefer an existing legacy passwd for the shell and Settings alike.
 - `ensureTermuxRuntime` copies ARM64 Bionic linker/library files from Android and marks them with
   the OS build fingerprint. The login script runs the bootstrap second stage as uid 1000, then
   launches the `termux` account with `setpriv`; `pkg` runs as that user and refuses root.

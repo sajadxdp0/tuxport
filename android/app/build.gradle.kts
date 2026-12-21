@@ -75,8 +75,8 @@ android {
         applicationId = "io.github.sajadxdp0.tuxport"
         minSdk = 30
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.0.9"
+        versionCode = 17
+        versionName = "0.0.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "ALPINE_BRANCH", "\"$alpineBranch\"")
     }

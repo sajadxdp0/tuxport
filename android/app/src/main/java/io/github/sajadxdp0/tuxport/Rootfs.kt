@@ -45,8 +45,11 @@ internal object Rootfs {
     private const val TERMUX_PREFIX = "$TERMUX_FILES/usr"
     private const val TERMUX_MAIN_MIRROR = "https://packages-cf.termux.dev/apt/termux-main/"
     private const val TERMUX_UID = 1000
+    private const val TERMUX_PASSWD = "tuxport.passwd"
+    private const val TERMUX_ACCOUNTS = "root:x:0:0:root:/root:/bin/bash\n" +
+        "termux:x:$TERMUX_UID:$TERMUX_UID:Termux user:$TERMUX_FILES/home:$TERMUX_PREFIX/bin/bash\n"
     private const val TERMUX_RUNTIME_MARKER = "$TERMUX_FILES/.tuxport-bionic-runtime"
-    private const val TERMUX_RUNTIME_VERSION = "2"
+    private const val TERMUX_RUNTIME_VERSION = "3"
 
     private data class RuntimeFile(
         val source: String,
@@ -141,7 +144,7 @@ internal object Rootfs {
     /** The server sent more than the pinned length ([fetch]); resuming would not help. */
     private class Oversize(message: String) : IOException(message)
 
-    /** An account in `/etc/passwd`. */
+    /** An account in the distro's login file. */
     data class Account(val name: String, val uid: Int, val gid: Int, val home: String)
 
     /** The first argument that makes `login.sh` only rewrite the NOPASSWD rules ([dirsChanged]). */
@@ -305,7 +308,29 @@ internal object Rootfs {
             }
             Native.writeFile(store, runtime.destination, source.readBytes(), runtime.mode, true)
         }
+        migrateTermuxAccounts(store)
         Native.writeFile(store, TERMUX_RUNTIME_MARKER, fingerprint.toByteArray(), 420, true)
+    }
+
+    /**
+     * Bionic reserves /etc/passwd and /etc/group for Android system_ names. Tuxport's login
+     * records are for login.sh, not libc. Move only our original file and retire the unused
+     * stock group list. Each step can resume independently before the runtime marker is written.
+     */
+    private fun migrateTermuxAccounts(store: String) {
+        val etc = "$TERMUX_PREFIX/etc"
+        fun matches(name: String, expected: String?): Boolean = try {
+            Native.readFile(store, "$etc/$name").contentEquals(expected?.toByteArray())
+        } catch (_: IOException) {
+            // A user-supplied symlink is not a regular store file.
+            false
+        }
+        if (matches("passwd", TERMUX_ACCOUNTS) && matches(TERMUX_PASSWD, null)) {
+            Native.browseRename(store, etc, "$etc/passwd", TERMUX_PASSWD)
+        }
+        if (matches("group", "root:x:0:\ntermux:x:$TERMUX_UID:\n")) {
+            Native.browseRemove(store, etc, "$etc/group")
+        }
     }
 
     private fun isArm64Elf(file: File): Boolean = runCatching {
@@ -352,14 +377,7 @@ internal object Rootfs {
             write(store, sources, content, distro = distro)
             write(store, "/etc/hostname", "localhost\n", distro = distro)
             write(store, "/etc/resolv.conf", "nameserver 127.0.0.53\n", distro = distro)
-            write(
-                store,
-                "/etc/passwd",
-                "root:x:0:0:root:/root:/bin/bash\n" +
-                    "termux:x:$TERMUX_UID:$TERMUX_UID:Termux user:$TERMUX_FILES/home:$TERMUX_PREFIX/bin/bash\n",
-                distro = distro,
-            )
-            write(store, "/etc/group", "root:x:0:\ntermux:x:$TERMUX_UID:\n", distro = distro)
+            write(store, "/etc/$TERMUX_PASSWD", TERMUX_ACCOUNTS, distro = distro)
             writeProfile(context, store, distro)
             writeMotd(store, distro)
             return
@@ -869,7 +887,7 @@ netns = "host"
      * Which account the login setting [login] ([ConsolePty.LOGIN_AUTO], [ConsolePty.LOGIN_ROOT] or
      * an account name) actually is: the rules are the same as in `login.sh`; automatic is the first
      * regular user created, or root when there is none, and a named account that no longer exists
-     * is root too. When `/etc/passwd` cannot be read, it is root with home directory `/root`.
+     * is root too. When the login file cannot be read, it is root with home directory `/root`.
      */
     fun loginAccount(context: Context, login: String): Account {
         val all = accounts(context).map { it.first }
@@ -892,11 +910,14 @@ netns = "host"
         account
     }.sortedBy { it.uid }
 
-    /** The accounts in `/etc/passwd`, empty when it cannot be read. */
+    /** Match login.sh: a customized legacy passwd takes precedence over Tuxport's Termux file. */
     private fun accounts(context: Context): List<Pair<Account, String>> {
         val distro = installed(context) ?: Distro.ALPINE
         val passwd = runCatching {
-            Native.readFile(store(context).path, storePath(distro, "/etc/passwd"))
+            val store = store(context).path
+            val etc = storePath(distro, "/etc")
+            Native.readFile(store, "$etc/passwd")
+                ?: if (distro == Distro.TERMUX) Native.readFile(store, "$etc/$TERMUX_PASSWD") else null
         }.getOrNull() ?: return emptyList()
         return String(passwd).lines().mapNotNull { line ->
             val f = line.split(':')
