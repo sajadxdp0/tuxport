@@ -170,7 +170,7 @@ struct tuxport_cpu {
     /* PSTATE.DIT (0 or 1): read and written by MSR and MRS DIT; bit 24 of pstate in signal frames
      * and ptrace. When entering guest code the host thread's DIT follows it (tuxport_sync_dit) */
     uint32_t dit;
-    uint32_t reserved;
+    uint32_t itlb_used; /* one bit per group of 16 instruction TLB entries */
     uint64_t brk[TUXPORT_HW_SLOTS];
     struct tuxport_watch watch[TUXPORT_HW_SLOTS];
 };

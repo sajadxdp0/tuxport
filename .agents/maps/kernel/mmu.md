@@ -108,8 +108,8 @@ Tier 1 translator with its inline TLB fast path and refill (`engine`).
   then misses and refills the same slot.
 - Cross-page accesses of up to 16 bytes look up both pages before copying anything; a failing
   second page reports the start of that page as the fault address.
-- A TLB flush clears only the slots marked in `tlb_used`, plus the whole ITLB; CPU states kept
-  for reuse (up to 8) are cleared the same way.
+- A TLB flush clears only the data slots marked in `tlb_used` and groups of 16 instruction slots
+  marked in `itlb_used`. Rebinding and reusing pooled CPU states use the same flush.
 
 ### Consistency: shootdown and code invalidation
 
@@ -138,8 +138,9 @@ Tier 1 translator with its inline TLB fast path and refill (`engine`).
 - The run loop sets `in_guest`, then reads the counters (a SeqCst store-then-load pairing with the
   mutator's bump-then-read). If `space` changed it re-attaches to a new `CodeSpace` (when it had a
   translator) and looks again on the next pass; if `tlb` changed it flushes its TLB; if `code`
-  changed it invalidates Tier 1 blocks for the ranges its space has not yet applied (once per
-  space), or flushes all translations when the log no longer covers them.
+  changed it replays the missed ranges directly from the locked `CodeLog` (once per space),
+  or flushes all translations when the log no longer covers them. `sync` reuses the pending
+  range buffer after publishing a generation.
 - Code-only changes kick nobody; other threads see them on their next guest entry, and membarrier
   is the way to force it: every barrier command fences and quiesces the caller's address space
   only (the private ones need registration, `EPERM`). Tier 1 handles `ic ivau` inside the

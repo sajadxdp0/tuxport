@@ -1090,6 +1090,47 @@ fn run_fetches_through_the_tlb() {
 }
 
 #[test]
+fn executable_pages_do_not_survive_permission_changes_or_exec() {
+    let empty = Mmu::new();
+    let mut g = Guest::new();
+    g.bytes(CODE)[..4].copy_from_slice(&0xd400_0001u32.to_le_bytes()); // svc #0
+    let host = g.mmu.translate(CODE, prot::EXEC).unwrap();
+    // First and last instruction-cache slots and both sides of a group boundary.
+    let pages = [0, 15, 16, 511].map(|n| n * PAGE_SIZE);
+    for addr in pages {
+        unsafe { g.mmu.map(addr, host, PAGE_SIZE, prot::EXEC).unwrap() };
+        g.cpu.state_mut().pc = addr;
+        assert_eq!(g.cpu.run(), Exit::Svc { imm: 0 });
+    }
+    g.mmu.protect(0, 512 * PAGE_SIZE, prot::READ).unwrap();
+    g.cpu.tlb_flush();
+    for addr in pages {
+        g.cpu.state_mut().pc = addr;
+        assert_eq!(
+            g.cpu.run(),
+            Exit::Fault {
+                addr,
+                access: Access::Exec,
+                kind: FaultKind::Page,
+            }
+        );
+    }
+
+    g.mmu.protect(0, PAGE_SIZE, prot::EXEC).unwrap();
+    g.cpu.state_mut().pc = 0;
+    assert_eq!(g.cpu.step(), Some(Exit::Svc { imm: 0 }));
+    unsafe { g.cpu.reset(&empty) };
+    assert_eq!(
+        g.cpu.run(),
+        Exit::Fault {
+            addr: 0,
+            access: Access::Exec,
+            kind: FaultKind::Page,
+        }
+    );
+}
+
+#[test]
 fn run_stops_at_a_breakpoint_on_the_current_page() {
     let mut g = Guest::new();
     g.bytes(CODE)[..4].copy_from_slice(&0xd503_201fu32.to_le_bytes()); // nop

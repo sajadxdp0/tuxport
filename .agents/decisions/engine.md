@@ -138,7 +138,7 @@
 - **What**: engine covers instruction execution, translation, CPU features, the fault guard, C/Rust bindings and `tests/lockstep`, while page tables and TLB fill/flush belong to kernel/mmu; the translator points readers to `.agents/maps/engine.md`.
 - **Why**: The retired design doc's §4 was the only current-state description of the CPU engine and had drifted from the source (precise state, indirect-branch lookup, flush triggers, feature gating).
 - **Tradeoffs**: D1–D18 cite rounds rather than commits, and rounds keep § references to the deleted section; host-vDSO CPU-feature dependencies belong to kernel/vdso.
-- **Watch out**: Bugs confirmed at the split stay open in the map, among them Tier 0 losing pending `ic ivau` on guest page 0 (the Tier 1 dispatcher now handles it directly), conditional-branch relinking racing a new thread and unallocated ID registers reading 0 where Linux delivers `SIGILL`.
+- **Watch out**: The map tracks unresolved bugs from the split, including unallocated ID registers reading 0 where Linux delivers `SIGILL`.
 - **Source**: f9edf81 (bug list since updated by e5922b1, 6d1d9c0 and b43ff37); 44a21b (MMU split); 36083476; 20137e4c; d053be24; 60790c14; 39e55b4b; 8bc0e63b
 
 ### D20: Engine files read in the order their code runs

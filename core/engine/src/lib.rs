@@ -114,7 +114,7 @@ pub struct CpuState {
     nwatch: u32,
     /// PSTATE.DIT (0 or 1); bit 24 of pstate in signal frames and ptrace.
     pub dit: u32,
-    reserved: u32,
+    itlb_used: u32,
     brk: [u64; HW_SLOTS],
     watch: [WatchSlot; HW_SLOTS],
 }

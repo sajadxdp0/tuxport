@@ -417,10 +417,11 @@ mount trees (`kernel/mount`), network namespaces (`kernel/netns`), cgroups (`ker
   becomes the latest `Stall` (ids count from 1 per kernel; seconds updated at each look).
 - When a later look sees the lock free or another hold: at once a line naming the holder and the
   total seconds on stderr and in the `Stall`, and the same line as a KERN_ERR kernel log record,
-  which a short-lived thread (`bkl-watchdog-log`) writes once it gets the BKL, so the watchdog
-  goes on looking, and reports the next hold, while that holder keeps it (a panic writing it is
-  only reported; when the thread cannot start the record is lost). Durations count from the first
-  look, so they are right to within one look. Nothing is ended.
+  which a short-lived thread (`bkl-watchdog-log`) writes once it gets the BKL. Further records
+  queue in order while the writer waits; it takes its batch only after acquiring the BKL. The
+  watchdog keeps looking without waiting for the BKL. A panic writing the batch is only reported;
+  a failed thread start loses the record. Durations count from the first look, so they are right
+  to within one look. Nothing is ended.
 - `Machine::stall` returns the latest `Stall` without the BKL; the watchdog is stopped and joined
   last in `Machine`'s drop.
 
