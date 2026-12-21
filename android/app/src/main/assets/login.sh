@@ -70,6 +70,16 @@ if [ -x "$termux_prefix/bin/setpriv" ] && [ -f "$termux_stage" ]; then
     export TERMUX_PACKAGE_MANAGER=apt TERMUX_APP_PACKAGE_MANAGER=apt TERMUX_MAIN_PACKAGE_FORMAT=debian
     export TERMUX__UID=1000 TERMUX__USER_ID=1000
     export ANDROID_ROOT=/system ANDROID_DATA=/data
+    # The guest has no Android property service to supply persist.sys.timezone. Pass named
+    # zones unchanged; Java GMT offsets have the opposite sign from POSIX TZ offsets.
+    if [ -z "${TZ+x}" ]; then
+        case ${3:-UTC} in
+            GMT+*) TZ=GMT-${3#GMT+} ;;
+            GMT-*) TZ=GMT+${3#GMT-} ;;
+            *) TZ=${3:-UTC} ;;
+        esac
+        export TZ
+    fi
     export HOME="$termux_files/home" USER=termux LOGNAME=termux SHELL="$PREFIX/bin/bash"
     export PATH="$PREFIX/bin" TMPDIR="$PREFIX/tmp"
     export LD_LIBRARY_PATH="$PREFIX/lib:/system/lib64:/apex/com.android.runtime/lib64/bionic"

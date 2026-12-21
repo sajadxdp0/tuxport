@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-11 (split out of the android/terminal full mapping of the same day: 5 research concerns, 18 claims checked by 3 independent verifiers; the boundary was checked against the source at the split)
 >
-> Maintained: 2026-11-14 (targeted verification only since the full mapping; latest change: split native terminal ownership, JNI and emulator behavior into android/vtcore, retaining Kotlin sessions and consoles here)
+> Maintained: 2026-12-22 (targeted verification only since the full mapping; latest change: device timezone at console login)
 
 ## Responsibilities
 
@@ -49,7 +49,8 @@ login script and prompt-mark producers (`android/setup`).
   kernel). Its companion holds
   libghostty-vt's progress states, status states and kinds, and `describe` (a status in words).
 - `ConsolePty` — `start` (open a console, spawn `login.sh` through `sh -c` with the tab's login
-  and cwd and a fixed environment, `TERM=xterm-256color` among it), `waitFor`, `close`; `console`
+  and cwd, the current device timezone for Termux, and a fixed environment including
+  `TERM=xterm-256color`), `waitFor`, `close`; `console`
   is −1 until started and keeps its number after `close` (`VtSession.consoleOpen` tells whether it
   is still open, for the routing of kill reports in android/service).
 

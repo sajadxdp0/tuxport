@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-15 (full mapping: 4 research concerns; 12 claims checked by an independent verifier — 8 confirmed and 4 qualified below)
 >
-> Maintained: 2026-12-21 (targeted verification only since the full mapping; latest change: Termux login account storage and upgrade)
+> Maintained: 2026-12-22 (targeted verification only since the full mapping; latest change: Termux timezone database refresh and local time)
 
 ## Responsibilities
 
@@ -59,7 +59,7 @@ session consuming their state and events (`android/vt`).
   reset), Android (conditional notification and battery usage actions, running policy, privacy mode, file access), Terminal (CJK characters filling two
   cells, the cursor's shape, whether it blinks, tab-list button visibility, the volume keys switching tabs), Debugging (execution
   mode and diagnostic export, in all builds) and About (support, project, licenses, update check, version).
-- `login.sh` — `sh -c <script> tuxport-login <login> <cwd>`, run as root on each tab's console, or
+- `login.sh` — `sh -c <script> tuxport-login <login> <cwd> <timezone>`, run as root on each tab's console, or
   without a console with `--refresh-rules`.
 - `profile.sh` — copied verbatim, comments included, into the guest as
   `/etc/profile.d/tuxport.sh`; `Rootfs` keeps the texts of the versions without prompt marks
@@ -90,8 +90,8 @@ session consuming their state and events (`android/vt`).
 - Mirrors: `chooseMirror`, `useMirror` (Alpine/Debian only).
 - Accounts: `loginAccount`, `regularAccounts`, `dirsChanged`.
 - `scripts/fetch-rootfs [outdir]` provisions the bundled Alpine assets.
-- `login.sh` arguments: login setting (`auto`, `root` or an account name), an optional directory,
-  or `--refresh-rules`.
+- `login.sh` arguments: login setting (`auto`, `root` or an account name), a directory (empty for
+  home) and the device timezone, or `--refresh-rules`.
 - `SettingsActivity`, opened from the terminal's ⋮ menu (not exported), exposes Termux only when
   the host provides an ARM64 Android linker.
 
@@ -175,8 +175,11 @@ session consuming their state and events (`android/vt`).
   During runtime refresh, `ensureTermuxRuntime` renames the stock legacy passwd without replacing
   an existing destination and removes only the stock group file. Edited files stay in place;
   `login.sh` and `Rootfs` prefer an existing legacy passwd for the shell and Settings alike.
-- `ensureTermuxRuntime` copies ARM64 Bionic linker/library files from Android and marks them with
-  the OS build fingerprint. The login script runs the bootstrap second stage as uid 1000, then
+- `ensureTermuxRuntime` copies the ARM64 Bionic linker/libraries and Android's packed timezone
+  database. The cache key includes both the OS fingerprint and the timezone data version. Bionic
+  reads the guest copy at `/apex/com.android.tzdata/etc/tz/tzdata`. Only Termux sets `TZ` from
+  the device zone when unset; Java fixed GMT offsets reverse sign for POSIX.
+  The login script runs the bootstrap second stage as uid 1000, then
   launches the `termux` account with `setpriv`; `pkg` runs as that user and refuses root.
 
 ### Before every start and boot
