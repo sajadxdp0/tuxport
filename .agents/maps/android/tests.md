@@ -4,6 +4,8 @@
 > See `.agents/decisions/android/tests.md` for the paired decision history (not yet created; pre-split decisions D5, D8, the test portions of D9, D12–D14, D16, D19 and D23–D29 stay in `.agents/decisions/android/native.md`).
 >
 > Verified: 2026-11-15 (split out of the android/native full mapping of 2026-11-10; the boundary was checked against the source at the split)
+>
+> Maintained: 2026-12-21 (targeted verification only since the full mapping; latest change: Termux logins and account migration coverage)
 
 ## Responsibilities
 
@@ -97,8 +99,10 @@ debug variant, manifest and network-security configuration belong to `android/bu
   gate but fails without a default network with an IPv4 gateway.
 - `MachineTest.termuxPkgInstallsExecutablePackages` imports the pinned Termux ZIP into a separate
   store, installs the host Bionic runtime, logs in as uid 1000, then runs `pkg update`,
-  `pkg install hello` and the installed executable. It requires `network=true`, `termux=true`,
-  and an ARM64 Bionic fixture on x86_64 AVDs.
+  `pkg install hello` and the installed executable. It checks named, automatic and root logins
+  for Bionic account warnings. It requires `network=true`, `termux=true`, and an ARM64 Bionic
+  fixture on x86_64 AVDs. `RootfsStoreTest` exercises stock and edited Termux account files on
+  upgrade using a separate context and store on ARM64 Android.
 - The hooks need the debug variant (`test-hooks`) and `TUXPORT_TEST_HOOKS=1`, which the tests set
   and never unset. The KDoc and README ask for runs on 4 KB and 16 KB-page arm64 emulators; CI does
   not run the tests (they need KVM). Nothing here covers `Native.bklStall` (the stall itself is

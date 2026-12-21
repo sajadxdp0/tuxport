@@ -53,7 +53,7 @@ first() {
             best=$name
             bestuid=$uid
         fi
-    done </etc/passwd
+    done <"${1:-/etc/passwd}"
     echo "$best"
 }
 
@@ -100,14 +100,17 @@ if [ -x "$termux_prefix/bin/setpriv" ] && [ -f "$termux_stage" ]; then
         fi
     fi
 
+    # Keep an edited legacy passwd; new and migrated logins use a file Bionic does not parse.
+    passwd=/etc/passwd
+    [ -f "$passwd" ] || passwd=$PREFIX/etc/tuxport.passwd
     case $want in
     auto)
-        u=$(first)
+        u=$(first "$passwd")
         [ -n "$u" ] && user=$u
         ;;
     root) ;;
     *)
-        if [ -n "$(field "$want" 1 /etc/passwd)" ]; then
+        if [ -n "$(field "$want" 1 "$passwd")" ]; then
             user=$want
         else
             echo "tuxport: there is no user $want any more, logging in as root" >&2
@@ -115,8 +118,8 @@ if [ -x "$termux_prefix/bin/setpriv" ] && [ -f "$termux_stage" ]; then
         ;;
     esac
 
-    home=$(field "$user" 6 /etc/passwd)
-    shell=$(field "$user" 7 /etc/passwd)
+    home=$(field "$user" 6 "$passwd")
+    shell=$(field "$user" 7 "$passwd")
     [ -n "$home" ] || home=/root
     [ -x "$shell" ] || shell=/bin/bash
     if [ "$user" = root ]; then
@@ -126,8 +129,8 @@ if [ -x "$termux_prefix/bin/setpriv" ] && [ -f "$termux_stage" ]; then
         exec "$shell" -l
     fi
 
-    uid=$(field "$user" 3 /etc/passwd)
-    gid=$(field "$user" 4 /etc/passwd)
+    uid=$(field "$user" 3 "$passwd")
+    gid=$(field "$user" 4 "$passwd")
     export USER="$user" LOGNAME="$user" HOME="$home" SHELL="$shell"
     export TERMUX__UID="$uid" TERMUX__USER_ID="$uid"
     exec "$PREFIX/bin/setpriv" --reuid="$uid" --regid="$gid" --clear-groups -- \

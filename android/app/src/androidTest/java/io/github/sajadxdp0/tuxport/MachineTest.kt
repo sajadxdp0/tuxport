@@ -1028,9 +1028,10 @@ class MachineTest {
                 "id; printf 'PREFIX=%s\\n' \"\$PREFIX\"; " +
                     "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg help; " +
                     "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg update -y && " +
-                    "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg install -y hello && hello\nexit\n",
+                    "TERMUX_PKG_NO_MIRROR_SELECT=1 pkg install -y hello && hello; exit\n",
                 account = "termux",
             )
+            assertFalse(output, output.contains("libc: Found user/group name"))
             assertTrue(output, output.contains("uid=1000"))
             assertTrue(output, output.contains("PREFIX=/data/data/com.termux/files/usr"))
             assertTrue(output, output.contains("Usage: pkg"))
@@ -1038,6 +1039,16 @@ class MachineTest {
             assertTrue(output, output.contains("pkg search <package>"))
             assertTrue(output, output.contains("pkg help"))
             assertTrue(output, output.contains("Hello, world!"))
+
+            val auto = login(machine, "id; pwd; hello; exit\n")
+            assertFalse(auto, auto.contains("libc: Found user/group name"))
+            assertTrue(auto, auto.contains("uid=1000"))
+            assertTrue(auto, auto.contains("/data/data/com.termux/files/home\n"))
+            assertTrue(auto, auto.contains("Hello, world!"))
+            val root = login(machine, "id; pwd; exit\n", account = "root")
+            assertFalse(root, root.contains("libc: Found user/group name"))
+            assertTrue(root, root.contains("uid=0"))
+            assertTrue(root, root.contains("/root\n"))
         } finally {
             if (machine != 0L) Native.stop(machine)
             store.deleteRecursively()
