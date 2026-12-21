@@ -594,7 +594,7 @@ static void sync_range(const struct tuxport_dbt *d, const uint32_t *start, const
 }
 
 /*
- * Do not wait for a rewritten link point to take effect: the rewriting thread goes on directly
+ * Do not wait for a b-to-b patch to take effect: the rewriting thread goes on directly
  * into the target block and does not need the new instruction; other threads (and this one later)
  * execute the old instruction until they see the new one, jump to the exit routine, and the
  * dispatcher finds the target block just the same, with the same result. Cache maintenance is
@@ -602,14 +602,10 @@ static void sync_range(const struct tuxport_dbt *d, const uint32_t *start, const
  * doing an isb: at java startup each block is linked once or twice, and a full sync each time
  * waits for the invalidation broadcast to complete, which took a fifth of the startup time.
  */
-static void publish_link(const struct tuxport_dbt *d, uint32_t *site, uint32_t *branch)
+static void publish_link(const struct tuxport_dbt *d, uint32_t *site)
 {
     publish_code_lazily(site, site + 1, d->rw_delta);
-    if (branch)
-        publish_code_lazily(branch, branch + 1, d->rw_delta);
     note_written(d, site, site + 1);
-    if (branch)
-        note_written(d, branch, branch + 1);
 }
 
 /* Pieces of code collected to be synced together (sync_code_ranges) */
@@ -2386,12 +2382,17 @@ static bool translate_insn_body(struct xlate *x, uint32_t insn, uint64_t pc)
 
 /* Point a conditional branch directly at the target block; if that is out of its offset range,
  * leave it unchanged (it still goes through the stub) and return false.
- * Does not sync the instruction cache */
+ * Lock held. For an already published block the caller must be the only attached thread and
+ * finish syncing the instruction cache before releasing the lock (CMODX). */
 static bool relink_word(const struct tuxport_dbt *d, uint32_t *site, const uint32_t *target)
 {
     /* Read through the execution address: a read fault on the writable alias makes the host also
      * map a dozen or so nearby pages (fault-around), which are not recorded in struct written */
     uint32_t insn = *site;
+    /* If the branch was first after the kick check, retire_flush may have replaced it with
+     * the jump back to the forwarding entry while this thread was reaching the dispatcher. */
+    if (insn == enc_b(-ENTRY_CHECK_WORDS * 4))
+        return false;
     bool test = (insn & 0x7e000000) == 0x36000000; /* TBZ/TBNZ: 14-bit offset, others 19 bits */
     intptr_t off = target - site, limit = (intptr_t)1 << (test ? 13 : 18);
     if (off < -limit || off >= limit)
@@ -4614,12 +4615,12 @@ static enum tuxport_exit dbt_run(void *ctx, struct tuxport_cpu *c)
                 /* Conditional branches are not among the instructions CMODX allows to be modified
                  * concurrently: do not change it when there are other threads */
                 bool branch = patch_branch_site && alone && relink_word(d, patch_branch_site, target);
-                if (sync.n) { /* the new block is synced anyway, so the link point goes with it */
+                if (sync.n || branch) { /* batch the link with any new block */
                     sync_add(&sync, patch_site, patch_site + 1);
                     if (branch)
                         sync_add(&sync, patch_branch_site, patch_branch_site + 1);
                 } else {
-                    publish_link(d, patch_site, branch ? patch_branch_site : NULL);
+                    publish_link(d, patch_site);
                 }
             }
             sync_all(d, &sync);
@@ -4629,7 +4630,7 @@ static enum tuxport_exit dbt_run(void *ctx, struct tuxport_cpu *c)
             patch_site = NULL;
         } else if (patch_site) {
             /*
-             * The target is already translated: patch the link without the lock. Changing a b
+             * The target is already translated: patch the stub without the lock. Changing a b
              * into a b may be done concurrently; a full flush waits for this thread to stop, so
              * it cannot happen at the same time. The lock-free lookup may have found a block that
              * was just invalidated. Linking to it is harmless, since its entry jumps to its
@@ -4644,19 +4645,25 @@ static enum tuxport_exit dbt_run(void *ctx, struct tuxport_cpu *c)
                 /* Read through the execution address; see relink_word */
                 bool again = __atomic_load_n(patch_site, __ATOMIC_RELAXED) == b;
                 __atomic_store_n(rw(d, patch_site), b, __ATOMIC_RELAXED);
-                bool branch = patch_branch_site && __atomic_load_n(&d->nthreads, __ATOMIC_RELAXED) == 1 &&
+                /* The count is only a hint. Exclude attach from the single-thread check
+                 * through the conditional branch's instruction-cache sync. */
+                bool try_branch = patch_branch_site && __atomic_load_n(&d->nthreads, __ATOMIC_RELAXED) == 1;
+                if (try_branch)
+                    lock_dbt(d, &t->stats);
+                bool branch = try_branch && d->threads == t && !t->next &&
                               relink_word(d, patch_branch_site, target);
-                if (again) {
-                    /* Already changed, yet this thread still executed the old instruction: do
-                     * one full sync */
+                if (branch || again) {
+                    /* Also force a sync if this thread executed the old stub after a patch. */
                     struct syncs sync = {.n = 0};
                     sync_add(&sync, patch_site, patch_site + 1);
                     if (branch)
                         sync_add(&sync, patch_branch_site, patch_branch_site + 1);
                     sync_all(d, &sync);
                 } else {
-                    publish_link(d, patch_site, branch ? patch_branch_site : NULL);
+                    publish_link(d, patch_site);
                 }
+                if (try_branch)
+                    unlock_dbt(d);
             }
             patch_site = NULL;
         }

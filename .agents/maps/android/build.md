@@ -103,8 +103,8 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   `GradleDependency`, `AndroidGradlePluginVersion`, `OldTargetApi`, `ExpiringTargetSdkVersion` and
   `OutdatedLibrary`, which follow data outside the repository and are informational.
 - Release: signed with the release keystore when `android/local.properties` (gitignored)
-  carries the `signing.*` entries, else the debug key. VersionCode 12 and versionName 0.0.5;
-  signer continuity must be checked against v0.0.4 before publication. R8 uses the optimized
+  carries the `signing.*` entries, else the debug key. `app/build.gradle.kts` sets the version;
+  compare the signer with the previous published APK before release. R8 uses the optimized
   Android defaults and shrinks unused resources. `app/proguard-rules.pro` keeps app JNI
   declarations and the public void `VtSession.on*` callbacks looked up by the native pump;
   callbacks outside that pattern need a matching keep rule. The release mapping is under

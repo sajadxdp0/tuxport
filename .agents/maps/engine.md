@@ -37,8 +37,8 @@ Tier 1, only CPUID advertised).
   TPIDR_EL0, exit and fault information, the `pending` kick flag, the bound page table, the
   exclusive monitor (`excl_addr`, `excl_value`, `excl_size`; size 0 means none), Tier 1 scratch and
   group slots (`dbt_groups[4]`), `ivau_page`, the data TLB (4096) and ITLB (512), V0–V31,
-  `tlb_used`, DIT, and 16 hardware breakpoint and 16 watchpoint slots. Fields before the TLB are
-  addressed by Tier 1 with immediate offsets.
+  usage bitmaps `tlb_used` and `itlb_used`, DIT, and 16 hardware breakpoint and 16 watchpoint
+  slots. Fields before the TLB are addressed by Tier 1 with immediate offsets.
 - `Cpu` — owns one state (pooled: up to 8 spares); `Send`, not `Sync`.
 - `Kicker` — raw handle whose only operation, `kick`, sets `pending`; the one thread-safe call.
 - `Exit` — `Svc{imm}`, `Undefined{insn}`, `Breakpoint{imm}`, `Fault{addr, access, kind}`, `Kick`,
@@ -265,13 +265,11 @@ Tier 1, only CPUID advertised).
 
 - Direct branches are linked by patching a `b`: a link stub starts with a branch to its next word,
   which is rewritten to branch to the target block (concurrent `b`→`b` patching is allowed by
-  CMODX). Conditional branches are rewritten directly only while one thread is attached to the
-  instance.
-- At install time only conditional side exits whose target is already translated are linked; other
-  exits are linked by the dispatcher the first time they are taken.
-- A patched link point only gets cache maintenance (no wait, no `isb`); the patching thread enters
-  the target directly, others may run the old code briefly and still reach the target through the
-  dispatcher.
+  CMODX). These patches need only cache maintenance: another thread can still reach the target
+  through the dispatcher while it sees the old branch.
+- Before publishing a block, installation can link conditional side exits to existing targets.
+  For a live conditional branch the dispatcher holds the instance lock from the sole-thread
+  check through instruction-cache synchronization, excluding concurrent attachment.
 - Indirect branches (`br`, `blr`, `ret`) probe the thread's 4096-entry jump cache in generated
   code; on a miss an in-cache lookup routine probes the shared table (and fills the jump cache)
   before exiting to the dispatcher.
@@ -375,7 +373,8 @@ Tier 1, only CPUID advertised).
 - `ic ivau` in Tier 1 records the untagged page. Tier 0 handles page zero (the pending-page
   sentinel) or a second, different page and returns its address explicitly to the dispatcher.
   After a translated `dsb`/`isb`, a dedicated exit invalidates any pending page in place before
-  resuming at the following PC. The kernel collects a pending page left at another exit.
+  resuming at the following PC. The kernel collects a pending page left at another exit;
+  an explicit Tier 0 invalidation is also recorded when its address is in page zero.
 - `retire_outside` (first join of a group) and `ungroup` also retire blocks.
 
 ### CPU features and ID registers
@@ -478,14 +477,6 @@ Tier 1, only CPUID advertised).
 
 ## Confirmed bugs / technical debt
 
-- **The kernel drops page-zero invalidation from pure Tier 0:** its code-change path filters out
-  zero even for an explicit `InvalidateCode` exit. A single-stepped write and cache flush on
-  page zero can therefore leave stale code when execution returns to Tier 1. Tier 1's own
-  dispatcher handles page zero directly.
-- **Lock-free conditional-branch relinking races a new thread:** the `nthreads == 1` check is not
-  serialized with `attach`, and the kernel attaches new threads and code-group members without
-  stopping running ones, so a conditional branch can be rewritten while another thread executes it
-  (architecturally unpredictable; in practice old and new targets behave the same).
 - **Unallocated ID registers read 0:** `mrs` of CRm=1 and unallocated CRm=0 registers returns 0
   where Linux 6.1 delivers `SIGILL`.
 - **Test-only API:** `Dbt::recheck` is called only by the engine tests (`tests/dbt.rs`); the

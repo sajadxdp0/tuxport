@@ -702,9 +702,11 @@ fn run(shared: &Arc<Shared>, tid: Tid, cpu: &mut Cpu, reused: bool) {
             let mut done = space.seen.lock().unwrap();
             if *done < now.1 {
                 match generations.log.lock().unwrap().since(*done, now.1) {
-                    Some(ranges) => ranges
-                        .iter()
-                        .for_each(|&(start, len)| d.invalidate(cpu, start, len)),
+                    Some(ranges) => {
+                        for (start, len) in ranges {
+                            d.invalidate(cpu, start, len);
+                        }
+                    }
                     None => d.flush(),
                 }
                 *done = now.1;
@@ -837,24 +839,12 @@ fn handle(cx: &mut Cx<'_>, cpu: &mut Cpu, exit: Exit) -> Flow {
     if cx.task.killed.get() {
         return Flow::Exit;
     }
-    // Tier 1 records ic ivau per page and invalidates the recorded page itself at dsb or isb; a
-    // page still recorded when it exits for another reason is invalidated here. A thread running
-    // only Tier 0 (no translator, hardware breakpoints, single-stepping) exits with
-    // Exit::InvalidateCode at every ic ivau
-    let ivau = std::mem::take(&mut cpu.state_mut().ivau_page);
+    invalidate_code(&cx.t.mm, &cx.task.sync, cpu.state_mut(), &exit);
     let pc = cpu.state().pc;
     // The signal, its siginfo, and the ESR and name of the exception in the kernel log's report of
     // it (signal::show_unhandled): Linux reports undefined instructions and debug exceptions
     // without an ESR
     let (sig, info, esr, what) = match exit {
-        Exit::InvalidateCode { addr } => {
-            invalidate_code(cx, &[addr & !(PAGE_SIZE - 1), ivau]);
-            return signal::deliver(cx, cpu, false);
-        }
-        _ if ivau != 0 => {
-            invalidate_code(cx, &[ivau]);
-            return handle(cx, cpu, exit);
-        }
         Exit::Svc { .. } => {
             let flow = syscall::dispatch(cx, cpu);
             // A deadline the no-BKL path handed over (TaskState::fast_sleep) is for this call's
@@ -863,7 +853,7 @@ fn handle(cx: &mut Cx<'_>, cpu: &mut Cpu, exit: Exit) -> Flow {
             cx.t.fast_sleep = None;
             return flow;
         }
-        Exit::Kick => return signal::deliver(cx, cpu, false),
+        Exit::InvalidateCode { .. } | Exit::Kick => return signal::deliver(cx, cpu, false),
         Exit::Undefined { insn } => {
             crate::debug::log(format_args!(
                 "undefined instruction {insn:#010x} at {pc:#x}"
@@ -1014,15 +1004,22 @@ fn handle(cx: &mut Cx<'_>, cpu: &mut Cpu, exit: Exit) -> Flow {
     signal::deliver(cx, cpu, false)
 }
 
-/// Invalidates the translations of each page in `pages` (0 is skipped), and lets the other
-/// threads sharing the address space know.
-fn invalidate_code(cx: &mut Cx<'_>, pages: &[u64]) {
-    let sync = cx.task.sync.clone();
-    let mut mm = cx.mm_mut();
-    for &page in pages.iter().filter(|&&p| p != 0) {
-        mm.invalidate_code(page, PAGE_SIZE);
+/// Tier 1 normally invalidates at dsb or isb, but can leave a page pending on another exit.
+/// Zero means no pending page only in `ivau_page`: Tier 0 (including single-stepping) reports
+/// every `ic ivau` explicitly, even on page zero.
+fn invalidate_code(mm: &RefCell<Mm>, sync: &Arc<TaskSync>, cpu: &mut CpuState, exit: &Exit) {
+    let pending = std::mem::take(&mut cpu.ivau_page);
+    if pending == 0 && !matches!(exit, Exit::InvalidateCode { .. }) {
+        return;
     }
-    mm.sync(&sync);
+    let mut mm = mm.borrow_mut();
+    if let Exit::InvalidateCode { addr } = *exit {
+        mm.invalidate_code(addr & !(PAGE_SIZE - 1), PAGE_SIZE);
+    }
+    if pending != 0 {
+        mm.invalidate_code(pending, PAGE_SIZE);
+    }
+    mm.sync(sync);
 }
 
 /// Thread exit: releases its resources; when it is the last thread of the thread group, ends the
@@ -1256,4 +1253,51 @@ pub(crate) fn release_mm(shared: &Shared, task: &Task, st: &mut TaskState) {
         crate::kernel::signal_later(&parent);
     }
     st.mm.borrow_mut().remove_user(&task.sync);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ic_ivau_logs_page_zero_even_when_single_stepping() {
+        let mut mm = Mm::new();
+        mm.map_anonymous(0, 2 * PAGE_SIZE, prot::READ | prot::EXEC)
+            .unwrap();
+        mm.write_kernel(0, &0xd50b_7520u32.to_le_bytes()).unwrap(); // ic ivau, x0
+        let generations = mm.generations();
+        let mm = RefCell::new(mm);
+        // SAFETY: the address space outlives the CPU.
+        let mut cpu = unsafe { Cpu::new(mm.borrow().mmu()) };
+        let sync = Arc::new(TaskSync {
+            in_guest: AtomicBool::new(false),
+            kicker: cpu.kicker(),
+            entry: KernelEntry::default(),
+        });
+
+        let before = generations.code.load(Ordering::SeqCst);
+        for (addr, step) in [(0, false), (64, true), (PAGE_SIZE + 64, true)] {
+            cpu.state_mut().pc = 0;
+            cpu.state_mut().x[0] = addr;
+            let exit = if step { cpu.step().unwrap() } else { cpu.run() };
+            invalidate_code(&mm, &sync, cpu.state_mut(), &exit);
+        }
+        // A pending Tier 1 page is collected once, not on every subsequent exit.
+        cpu.state_mut().ivau_page = PAGE_SIZE;
+        invalidate_code(&mm, &sync, cpu.state_mut(), &Exit::Kick);
+        invalidate_code(&mm, &sync, cpu.state_mut(), &Exit::Kick);
+
+        let now = generations.code.load(Ordering::SeqCst);
+        let mut ranges = Vec::new();
+        ranges.extend(generations.log.lock().unwrap().since(before, now).unwrap());
+        assert_eq!(
+            ranges,
+            [
+                (0, PAGE_SIZE),
+                (0, PAGE_SIZE),
+                (PAGE_SIZE, PAGE_SIZE),
+                (PAGE_SIZE, PAGE_SIZE),
+            ]
+        );
+    }
 }

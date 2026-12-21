@@ -54,8 +54,8 @@ void tuxport_cpu_free(struct tuxport_cpu *cpu)
 
 void tuxport_cpu_init(struct tuxport_cpu *cpu, struct tuxport_mmu *mmu)
 {
-    /* Clear only the filled entries of the data TLB: a newly allocated cpu is zeroed memory, and
-     * untouched pages need not be written */
+    /* Both TLBs and their usage bitmaps survive until the flush. A newly allocated CPU is
+     * zeroed memory, and untouched pages need not be written. */
     memset(cpu, 0, offsetof(struct tuxport_cpu, tlb));
     memset(cpu->v, 0, sizeof(cpu->v));
     cpu->nbrk = cpu->nwatch = 0;
@@ -64,8 +64,10 @@ void tuxport_cpu_init(struct tuxport_cpu *cpu, struct tuxport_mmu *mmu)
     tuxport_cpu_tlb_flush(cpu);
 }
 
-/* The data TLB has 4096 entries; clearing all of it each time is too expensive when a process
- * mmaps/munmaps often, so only the filled entries are cleared */
+/* Tier 1 fetches through the page table, so it often leaves the whole ITLB untouched. Track
+ * groups of entries in one word to avoid clearing 8 KiB on every shootdown or exec. */
+#define ITLB_GROUP 16
+_Static_assert(TUXPORT_ITLB_ENTRIES == 32 * ITLB_GROUP, "itlb_used must cover the ITLB");
 void tuxport_cpu_tlb_flush(struct tuxport_cpu *cpu)
 {
     for (unsigned w = 0; w < TUXPORT_TLB_ENTRIES / 64; w++) {
@@ -75,7 +77,11 @@ void tuxport_cpu_tlb_flush(struct tuxport_cpu *cpu)
         }
         cpu->tlb_used[w] = 0;
     }
-    memset(cpu->itlb, 0, sizeof(cpu->itlb));
+    for (uint32_t bits = cpu->itlb_used; bits; bits &= bits - 1) {
+        unsigned i = (unsigned)__builtin_ctz(bits) * ITLB_GROUP;
+        memset(&cpu->itlb[i], 0, ITLB_GROUP * sizeof(cpu->itlb[0]));
+    }
+    cpu->itlb_used = 0;
     _Static_assert(TLB_INVALID == 0, "a zeroed entry is an invalid one");
 }
 
@@ -107,7 +113,9 @@ void *tuxport_tlb_fill(struct tuxport_cpu *cpu, uint64_t va, uint32_t access)
     uintptr_t host_page = pte & ~(uintptr_t)PAGE_MASK;
     uint64_t addend = (uint64_t)host_page - (vpn << TUXPORT_PAGE_SHIFT);
     if (access == TUXPORT_ACCESS_EXEC) {
-        cpu->itlb[vpn & (TUXPORT_ITLB_ENTRIES - 1)] = (struct tuxport_itlb_entry){~vpn, addend};
+        unsigned idx = (unsigned)(vpn & (TUXPORT_ITLB_ENTRIES - 1));
+        cpu->itlb_used |= UINT32_C(1) << (idx / ITLB_GROUP);
+        cpu->itlb[idx] = (struct tuxport_itlb_entry){~vpn, addend};
     } else {
         /*
          * Pages with watchpoints are not filled in: Tier 1's access misses and falls back to
@@ -180,10 +188,6 @@ enum tuxport_exit tuxport_cpu_run(struct tuxport_cpu *cpu)
     return tuxport_guard_run(cpu_run, NULL, cpu);
 }
 
-/* The host thread's current PSTATE.DIT: -1 is unknown (a new thread inherits it from the thread
- * that created it) */
-static __thread int host_dit = -1;
-
 /*
  * Make the host thread's DIT match the guest's (one host thread runs only one guest thread): this
  * way the data-processing instructions Tier 1 executes verbatim also have data-independent timing.
@@ -195,6 +199,8 @@ static __thread int host_dit = -1;
 void tuxport_sync_dit(struct tuxport_cpu *cpu)
 {
 #ifdef __aarch64__
+    /* A new thread inherits PSTATE.DIT from its creator; -1 means not yet known. */
+    static __thread int host_dit = -1;
     int want = (int)cpu->dit;
     if (LIKELY(want == host_dit) || !cpu->mmu || !tuxport_has(TUXPORT_HWCAP_DIT))
         return;

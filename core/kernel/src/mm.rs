@@ -920,7 +920,7 @@ impl Mm {
     /// re-entering guest code.
     pub fn sync(&mut self, current: &Arc<TaskSync>) {
         self.check_code_group();
-        let code = std::mem::take(&mut self.code_ranges);
+        let code = &mut self.code_ranges;
         let dirty = std::mem::take(&mut self.dirty);
         if !dirty && code.is_empty() {
             return;
@@ -931,7 +931,8 @@ impl Mm {
         // and waits until it has been kicked and left
         if !code.is_empty() {
             let generation = self.code_generation.load(Ordering::Relaxed) + 1;
-            self.code_log.lock().unwrap().push(generation, &code);
+            self.code_log.lock().unwrap().push(generation, code);
+            code.clear();
             self.code_generation.store(generation, Ordering::SeqCst);
         }
         if !dirty && self.graveyard.is_empty() {
@@ -4545,7 +4546,7 @@ impl CodeLog {
 
     /// Ranges invalidated after generation `seen` up to `now`; None when the log no longer covers
     /// them.
-    pub fn since(&self, seen: u64, now: u64) -> Option<Vec<(u64, u64)>> {
+    pub fn since(&self, seen: u64, now: u64) -> Option<impl Iterator<Item = (u64, u64)> + '_> {
         if self.entries.front().is_none_or(|e| e.0 > seen + 1) {
             return None;
         }
@@ -4555,9 +4556,8 @@ impl CodeLog {
         Some(
             self.entries
                 .range(first..)
-                .take_while(|e| e.0 <= now)
-                .map(|e| (e.1, e.2))
-                .collect(),
+                .take_while(move |e| e.0 <= now)
+                .map(|e| (e.1, e.2)),
         )
     }
 }
@@ -6240,22 +6240,25 @@ mod tests {
     #[test]
     fn code_log_reports_missed_ranges() {
         let mut log = CodeLog::default();
-        log.push(1, &[(0x1000, 0x1000)]);
-        log.push(2, &[(0x5000, 0x2000), (0x9000, 0x1000)]);
-        assert_eq!(log.since(0, 2).unwrap().len(), 3);
-        assert_eq!(
-            log.since(1, 2),
-            Some(vec![(0x5000, 0x2000), (0x9000, 0x1000)])
-        );
+        let first = (0x1000, 0x1000);
+        let second = [(0x5000, 0x2000), (0x9000, 0x1000)];
+        log.push(1, &[first]);
+        log.push(2, &second);
+        assert!(log.since(0, 2).unwrap().eq([first, second[0], second[1]]));
+        assert!(log.since(1, 2).unwrap().eq(second));
         // Ranges recorded after the generation read do not count
-        assert_eq!(log.since(0, 1), Some(vec![(0x1000, 0x1000)]));
+        assert!(log.since(0, 1).unwrap().eq([first]));
         let last = CodeLog::GENERATIONS + 36;
         for g in 3..=last {
             log.push(g, &[(g << 12, 0x1000)]);
         }
         // Records too old have been pushed out: only a full flush is possible
-        assert_eq!(log.since(0, last), None);
-        assert_eq!(log.since(last - 1, last), Some(vec![(last << 12, 0x1000)]));
+        assert!(log.since(0, last).is_none());
+        assert!(
+            log.since(last - 1, last)
+                .unwrap()
+                .eq([(last << 12, 0x1000)])
+        );
     }
 
     #[test]
