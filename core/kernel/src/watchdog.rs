@@ -25,7 +25,7 @@
 //! kernel as consistent as any other.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -98,6 +98,7 @@ struct Seen {
 fn watch(shared: &Arc<Shared>, stop: &AtomicBool, threshold: Duration) {
     let look = threshold / 5;
     let mut seen: Option<Seen> = None;
+    let mut pending = None;
     loop {
         // Waking early (unpark, or spuriously) only means one more look
         std::thread::park_timeout(look);
@@ -120,7 +121,8 @@ fn watch(shared: &Arc<Shared>, stop: &AtomicBool, threshold: Duration) {
         if let Some(s) = seen.take()
             && let Some((id, host)) = s.reported
         {
-            ended(shared, id, &s.sample, &host, now - s.since);
+            let line = ended(shared, id, &s.sample, &host, now - s.since);
+            log(shared, pending.get_or_insert_with(Arc::default), line);
         }
         seen = sample.map(|sample| Seen {
             sample,
@@ -159,9 +161,8 @@ fn report(shared: &Shared, s: &HoldSample, held: Duration) -> (u64, String) {
     (id, name)
 }
 
-/// The reported hold has ended after `held`: tells stderr and the host at once, and starts a
-/// thread that records it in the kernel log once it gets the BKL.
-fn ended(shared: &Arc<Shared>, id: u64, s: &HoldSample, host: &str, held: Duration) {
+/// Tell stderr and the host at once and return the line for the kernel log.
+fn ended(shared: &Shared, id: u64, s: &HoldSample, host: &str, held: Duration) -> String {
     let secs = held.as_secs();
     let line = match holder(s) {
         Some(guest) => format!(
@@ -175,20 +176,38 @@ fn ended(shared: &Arc<Shared>, id: u64, s: &HoldSample, host: &str, held: Durati
         stall.secs = secs;
         stall.ended = Some(line.clone());
     });
-    // When the thread cannot start, only the kernel log goes without the record
+    line
+}
+
+/// Keep one writer waiting for the BKL. Separate writers could acquire it in reverse order.
+/// Take the batch only *after* acquiring the BKL, so a later batch cannot pass this one.
+fn log(shared: &Arc<Shared>, pending: &Arc<Mutex<Vec<String>>>, line: String) {
+    let mut lines = pending.lock().unwrap_or_else(PoisonError::into_inner);
+    lines.push(line);
+    if lines.len() > 1 {
+        return;
+    }
     let shared = shared.clone();
-    let _ = std::thread::Builder::new()
+    let queue = pending.clone();
+    let writer = std::thread::Builder::new()
         .name("bkl-watchdog-log".into())
         .spawn(move || {
             let k = shared.lock();
+            let batch = std::mem::take(&mut *queue.lock().unwrap_or_else(PoisonError::into_inner));
             let logged = crate::bug::catch(|| {
-                crate::klog::printk(&k.klog, crate::klog::level::ERR, format_args!("{line}"));
+                for line in batch {
+                    crate::klog::printk(&k.klog, crate::klog::level::ERR, format_args!("{line}"));
+                }
             });
             drop(k);
             if logged.is_none() {
                 crate::bug::report(format_args!("kernel panic in the BKL watchdog"));
             }
         });
+    // A failed spawn loses only this kernel log entry. The next stall needs a new writer.
+    if writer.is_err() {
+        lines.clear();
+    }
 }
 
 /// The guest thread holding the BKL, as `pid 120 (git), thread 121`; None when the holder runs
