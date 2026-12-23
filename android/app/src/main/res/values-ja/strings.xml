@@ -15,6 +15,10 @@
     <string name="downloading">%1$sをダウンロード中… %2$d / %3$d MB</string>
     <string name="restarting">再起動中…</string>
     <string name="stopping">サービスを停止中…</string>
+    <string name="alpine_consent_title">Alpine Linux をインストールしますか？</string>
+    <string name="alpine_consent_message">端末を起動するため、GitHub の Tuxport プロジェクトから Alpine Linux とそのツール（約 6 MB）をダウンロードしてインストールします。ダウンロードは中断しても再開できます。\n\nこれらのパッケージには、F-Droid が確認していない実行可能コードが含まれています。</string>
+    <string name="alpine_consent_download">ダウンロードしてインストール</string>
+    <string name="fdroid_download_warning">この Linux ディストリビューションには、第三者の実行可能コードが含まれています。ダウンロードするファイルは F-Droid による確認も署名も受けていません。</string>
     <string name="start_failed_title">起動できません</string>
     <string name="start_failed">起動できません：%1$s</string>
     <string name="start_retry">再試行</string>

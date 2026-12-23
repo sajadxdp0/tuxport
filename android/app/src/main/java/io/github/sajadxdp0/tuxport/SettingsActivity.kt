@@ -87,6 +87,7 @@ internal class SettingsActivity : AppCompatActivity(), Privacy.Listener, Privacy
 class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
 
     private var service: TerminalService? = null
+    private var bindingRequested = false
     private var insetsApplied = false
     private lateinit var distro: Preference
     private lateinit var reset: Preference
@@ -215,20 +216,29 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
             startActivity(Intent(requireContext(), LicensesActivity::class.java))
         }
         licenses.setSummary(R.string.licenses_summary)
-        update = action(R.string.settings_update) { onUpdate() }.apply {
-            setSummary(R.string.update_summary)
-        }
         val support = link(R.string.settings_support, SUPPORT_URL)
         val project = link(R.string.settings_project, PROJECT_URL)
-        val version = action(R.string.settings_version) { onVersion() }.apply {
+        val version = Preference(requireContext()).configure(R.string.settings_version).apply {
             summary = BuildConfig.VERSION_NAME
+            isSelectable = !BuildConfig.FDROID
+            if (!BuildConfig.FDROID) setOnPreferenceClickListener {
+                onVersion()
+                true
+            }
         }
 
         group(R.string.settings_group_system, distro, account, reset)
         group(R.string.settings_group_android, notifications, batteryUsage, runPolicy, privacy, fileAccess)
         group(R.string.settings_group_terminal, fillWide, cursorStyle, cursorBlink, tabList, volumeKeys)
         group(R.string.settings_group_debug, tier, export)
-        group(R.string.settings_group_about, support, project, licenses, update, version)
+        if (BuildConfig.FDROID) {
+            group(R.string.settings_group_about, support, project, licenses, version)
+        } else {
+            update = action(R.string.settings_update) { onUpdate() }.apply {
+                setSummary(R.string.update_summary)
+            }
+            group(R.string.settings_group_about, support, project, licenses, update, version)
+        }
         render()
     }
 
@@ -262,16 +272,24 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
     override fun onStart() {
         super.onStart()
         val context = requireContext()
+        // A restored Settings page must not bypass the terminal's first-run prompt.
+        if (Rootfs.needsAlpineConsent(context)) {
+            requireActivity().finish()
+            return
+        }
         val intent = Intent(context, TerminalService::class.java)
         context.startForegroundService(intent)
         context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        bindingRequested = true
     }
 
     override fun onResume() {
         super.onResume()
         updatePermissionActions()
-        updateWatcher = WeakReference(this)
-        showDownloadState()
+        if (!BuildConfig.FDROID) {
+            updateWatcher = WeakReference(this)
+            showDownloadState()
+        }
     }
 
     override fun onPause() {
@@ -312,7 +330,10 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
     override fun onStop() {
         exportGeneration++
         service?.removeListener(this)
-        requireContext().unbindService(connection)
+        if (bindingRequested) {
+            requireContext().unbindService(connection)
+            bindingRequested = false
+        }
         service = null
         accountLoad++
         updateSession++
@@ -658,7 +679,8 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
 
     /** Confirms a switch or an explicit reset of [distro]'s store. */
     private fun confirmSwitch(distro: Rootfs.Distro, title: String, reset: Boolean = false) {
-        val download = distro.download
+        val context = requireContext()
+        val download = distro.download?.takeIf { reset || !BuildConfig.FDROID || !Rootfs.isReady(context, distro) }
         val message = when {
             reset && download != null ->
                 getString(R.string.reset_message_download, distro.label, download.size shr 20)
@@ -667,10 +689,15 @@ class SettingsFragment : PreferenceFragmentCompat(), TerminalService.Listener {
                 getString(R.string.switch_message_download, distro.label, download.size shr 20)
             else -> getString(R.string.switch_message, distro.label)
         }
-        MaterialAlertDialogBuilder(requireContext())
+        val warn = BuildConfig.FDROID && download != null
+        MaterialAlertDialogBuilder(context)
             .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(R.string.switch_confirm) { _, _ -> service?.switchTo(distro) }
+            .setMessage(if (warn) "$message\n\n${getString(R.string.fdroid_download_warning)}" else message)
+            .setPositiveButton(R.string.switch_confirm) { _, _ ->
+                val s = service ?: return@setPositiveButton
+                if (warn && distro == Rootfs.Distro.ALPINE) Rootfs.grantAlpineConsent(context)
+                s.switchTo(distro)
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .showPrivate()
     }

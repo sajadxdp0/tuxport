@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-14 (full mapping: 5 research concerns; 18 claims checked by 3 independent verifiers — 15 confirmed and 3 partial, corrected below)
 >
-> Maintained: 2026-11-25 (targeted verification only since the full mapping; latest change: shared vector actions, 48 dp navigation/banner targets and current-tab semantics)
+> Maintained: 2026-12-24 (targeted verification only since the full mapping; latest change: F-Droid download consent before terminal service startup and localized executable-code warnings)
 
 ## Responsibilities
 
@@ -107,8 +107,13 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   status panel with the canonical prompt, indeterminate indicator and live message. Failure adds
   selectable technical detail plus direct Try again and Settings actions, both privacy-gated.
   `onStart` applies the wide-cell and tab-list visibility settings through `onSettingsChanged`,
-  starts and binds the service; `onServiceConnected` registers the listener and replays the
-  start's result or progress and pending notices; `onStop` unregisters and unbinds.
+  then starts and binds the service unless `Rootfs.needsAlpineConsent` (android/setup) requires
+  an F-Droid first-run download prompt. The private Material dialog waits for privacy unlock;
+  Download and install records consent before startup, while Cancel or Back finishes the activity.
+  `onStop` dismisses an unanswered prompt so the next start can ask again.
+  `onServiceConnected` registers the listener and replays the start's result or progress and
+  pending notices; `onStop` unregisters and unbinds only if binding was requested, even if the
+  connection is pending.
 - When the kernel is ready the tab shown is, in order: one a notification asked for (`EXTRA_TAB`,
   from `onCreate` or `onNewIntent`; a tab closed meanwhile is skipped), the activity's own current
   tab, the service's `current` (the tab the last activity showed, for a new one: recreated, or
@@ -117,7 +122,7 @@ assets are `android/build`; authentication is `android/privacy`, notice UI `andr
   sessions a new one opens. A failed start hides the terminal and shows a branded error panel with
   retry/settings recovery and the technical reason;
   `onRestarting` detaches and shows "Restarting…". `onServiceConnected` calls `onMachineReady` on
-  every bind (each `onStart`) when the kernel runs or failed to start (while it starts, the
+  every bind when the kernel runs or failed to start (while it starts, the
   progress, and `onMachineReady` later from the service), so coming back to the activity (from
   Settings, a link's app, the background) shows the current tab again, which closes the search
   bar.

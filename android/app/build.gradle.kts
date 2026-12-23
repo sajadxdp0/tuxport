@@ -7,6 +7,9 @@ plugins {
 /** Repository root: the Cargo workspace and the rootfs from `scripts/fetch-rootfs` are here. */
 val repoRoot: Directory = rootProject.layout.projectDirectory.dir("..")
 
+// Opt in so existing assembleDebug/Release outputs and signing stay unchanged.
+val fdroidBuild = providers.gradleProperty("fdroid").isPresent
+
 /** Both Zig builds use the local toolchain override before the environment and PATH. */
 val zigExecutable = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
     .asText.orElse("")
@@ -60,7 +63,7 @@ val procpsPackages: List<File>? = fetchedPackages(
 val bubblewrapPackages: List<File>? = fetchedPackages("bubblewrap", "libcap2")
 
 /** For example 3.24.3 → v3.24, written into apk's repository URLs. */
-val alpineBranch: String = rootfsTarball
+val alpineBranch: String = if (fdroidBuild) "v3.24" else rootfsTarball
     ?.name?.let { Regex("""alpine-minirootfs-(\d+)\.(\d+)\.""").find(it) }
     ?.let { "v${it.groupValues[1]}.${it.groupValues[2]}" }
     ?: "edge"
@@ -79,6 +82,24 @@ android {
         versionName = "0.0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "ALPINE_BRANCH", "\"$alpineBranch\"")
+        buildConfigField("boolean", "FDROID", fdroidBuild.toString())
+        // The F-Droid guest is produced separately by scripts/package-alpine.
+        buildConfigField("String", "ALPINE_URL",
+            "\"https://github.com/sajadxdp0/tuxport/releases/download/v0.0.11/tuxport-alpine-aarch64.tar.gz\"")
+        buildConfigField("String", "ALPINE_SHA256",
+            "\"42a5c0ca0710a4f14edabeaedbe3f0f70e0e6588520af33a765d9f589cd6e9d4\"")
+        buildConfigField("long", "ALPINE_SIZE", "5550056L")
+    }
+
+    if (fdroidBuild) {
+        flavorDimensions += "distribution"
+        productFlavors {
+            create("fdroid") {
+                dimension = "distribution"
+                // F-Droid signs independently. Both installations can keep their own stores.
+                applicationIdSuffix = ".fdroid"
+            }
+        }
     }
 
     buildFeatures {
@@ -91,7 +112,7 @@ android {
     val signingProps = Properties().apply {
         rootProject.file("local.properties").let { if (it.isFile) it.inputStream().use(::load) }
     }
-    val releaseKeystore = signingProps.getProperty("signing.storeFile")
+    val releaseKeystore = if (fdroidBuild) null else signingProps.getProperty("signing.storeFile")
 
     signingConfigs {
         if (releaseKeystore != null) {
@@ -109,9 +130,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // With the release key installed: the release signature; otherwise the debug key
-            signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release")
-                else signingConfigs.getByName("debug")
+            if (!fdroidBuild) {
+                signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
+            }
         }
     }
 
@@ -191,7 +212,9 @@ androidComponents {
             outputDir.set(layout.buildDirectory.dir("generated/rust/${variant.name}/jniLibs"))
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(buildRust, CargoNdkTask::outputDir)
-        variant.sources.assets?.addGeneratedSourceDirectory(rootfsAsset, RootfsAssetTask::outputDir)
+        if (!fdroidBuild) {
+            variant.sources.assets?.addGeneratedSourceDirectory(rootfsAsset, RootfsAssetTask::outputDir)
+        }
         variant.sources.assets?.addGeneratedSourceDirectory(browserAsset, BrowserAssetTask::outputDir)
     }
 }
@@ -263,7 +286,7 @@ abstract class CargoNdkTask : DefaultTask() {
             args(
                 "ndk", "-t", "arm64-v8a", "--platform", "30",
                 "-o", outputDir.get().asFile.path,
-                "build", "-p", "tuxport-android",
+                "build", "--locked", "-p", "tuxport-android",
             )
             args(cargoArgs.get())
             // Set both: with only one set, when the other one in the environment points at another

@@ -5,7 +5,7 @@
 >
 > Verified: 2026-11-15 (split out of the android/native full mapping of 2026-11-10; the boundary was checked against the source at the split)
 >
-> Maintained: 2026-12-01 (Termux ZIP importer/dependency notices added; release version 0.0.5 planned)
+> Maintained: 2026-12-24 (targeted verification only since the full mapping; latest change: F-Droid source build, separate signing identity, opt-in Alpine archive and update permission)
 
 ## Responsibilities
 
@@ -22,7 +22,7 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
 ## Key types
 
 - Gradle tasks: `CargoNdkTask` (one per variant, `buildRust<Variant>`, owning the workspace,
-  process execution and cargo lookup), `RootfsAssetTask` (one `rootfsAsset` shared by all variants);
+  process execution and cargo lookup), `RootfsAssetTask` (one `rootfsAsset` shared by bundled variants);
   helpers `byVersion` (compares file names by their runs of digits, then by how many runs),
   `newestFetched` (the newest file in `target/rootfs` whose name matches), `fetchedPackages`
   (the newest APK for each requested name, null if any is missing), used by `bashPackages`
@@ -37,14 +37,15 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
 - Build: `./gradlew assembleDebug lintDebug` (what CI runs), `assembleRelease` (the optimized APK), `connectedDebugAndroidTest` (with
   `-Pandroid.testInstrumentationRunnerArguments.network=true` for the download of a distribution),
   `scripts/fetch-ghostty [dir]` (default `target/ghostty`), `scripts/release-sources [dir]` (default
-  `target/release-sources`).
+  `target/release-sources`), `./gradlew -Pfdroid assembleFdroidRelease` (separate unsigned APK)
+  and `scripts/package-alpine [dir]` (optional runtime download, default `target`).
 
 ## Data flow / lifecycle
 
 ### Build
 
 - `CargoNdkTask` runs `cargo ndk -t arm64-v8a --platform 30 -o <build/generated/rust/<variant>/jniLibs>
-  build -p tuxport-android --profile <profile>`, with `CARGO_TARGET_DIR=target/android` and both
+  build --locked -p tuxport-android --profile <profile>`, with `CARGO_TARGET_DIR=target/android` and both
   `ANDROID_NDK_HOME` and `ANDROID_NDK_ROOT` set to AGP's NDK, using `~/.cargo/bin/cargo` when it is
   executable; it is never up to date. Debug variants add the `test-hooks` and `borrow-check`
   features and use Cargo's `release` profile. The release APK selects the workspace's
@@ -87,7 +88,7 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   `androidx.webkit:webkit` 1.18.0, `androidx.recyclerview:recyclerview` 1.2.1 and Material Components 1.14.0 (which
   brings AppCompat and androidx.activity); tests use androidx.test's runner 1.7.0 and ext.junit
   1.3.0.
-- Assets: the newest Alpine minirootfs tarball in `target/rootfs` by version (as `rootfs.tgz`,
+- Bundled builds: the newest Alpine minirootfs tarball in `target/rootfs` by version (as `rootfs.tgz`,
   since AAPT would unpack `.gz`), the newest `doas.apk`, and bash's four packages under `bash/`
   with their own file names, plus procps-ng's seven packages under `procps/` (including copies of
   ncurses so either bundle installs independently), and bubblewrap/libcap2 under `bubblewrap/`
@@ -95,6 +96,12 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   scripts/fetch-rootfs first" when any is missing), checked-in `notices/`, and
   the terminal font (`fonts/`, `android/vtrender`); `BuildConfig.ALPINE_BRANCH` carries the
   branch.
+- `-Pfdroid` enables the fdroid flavor with application ID suffix `.fdroid`, `BuildConfig.FDROID`,
+  an explicit Alpine branch, URL, archive size and SHA-256. It omits the rootfs asset source,
+  removes `REQUEST_INSTALL_PACKAGES` in the flavor manifest and leaves releases unsigned.
+  `scripts/package-alpine` separately appends the pinned login bundles under `/var/cache/tuxport`
+  to the original minirootfs. The downloadable archive and corresponding sources must stay available
+  for the lifetime of that release. Store copy and graphics live under `fastlane/metadata/android`.
 - SDK: min 30, compile and target 37; no ABI filter (only `arm64-v8a` is built); uncompressed
   native libraries (`useLegacyPackaging = false`) so 16 KB-aligned `LOAD` segments (NDK 29's
   default; the build sets no page-size flag) map directly from the APK.
@@ -102,7 +109,7 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
   included) treats compiler warnings as errors, and lint treats its warnings as errors, except
   `GradleDependency`, `AndroidGradlePluginVersion`, `OldTargetApi`, `ExpiringTargetSdkVersion` and
   `OutdatedLibrary`, which follow data outside the repository and are informational.
-- Release: signed with the release keystore when `android/local.properties` (gitignored)
+- Non-F-Droid release: signed with the release keystore when `android/local.properties` (gitignored)
   carries the `signing.*` entries, else the debug key. `app/build.gradle.kts` sets the version;
   compare the signer with the previous published APK before release. R8 uses the optimized
   Android defaults and shrinks unused resources. `app/proguard-rules.pro` keeps app JNI
@@ -230,7 +237,8 @@ fetch/provisioning `android/setup`. CI orchestration remains `harness`.
 
 ## Confirmed bugs / technical debt
 
-- The Alpine tarball's checksum is checked only in `scripts/fetch-rootfs`.
+- The bundled build relies on `scripts/fetch-rootfs` for checksum verification; the F-Droid
+  runtime download is separately pinned and verified by `Rootfs`.
 - `scripts/fetch-ghostty` checks only the pinned sha256s; the release's minisign signatures are to
   be checked by hand once when upgrading, before pinning the new sha256s.
 - `scripts/release-sources` takes the Alpine sources from `fetch-rootfs`'s pinned tarball and

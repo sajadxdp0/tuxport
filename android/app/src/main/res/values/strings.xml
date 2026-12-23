@@ -16,6 +16,10 @@
     <string name="downloading">Downloading %1$s… %2$d / %3$d MB</string>
     <string name="restarting">Restarting…</string>
     <string name="stopping">Stopping services…</string>
+    <string name="alpine_consent_title">Install Alpine Linux?</string>
+    <string name="alpine_consent_message">To start the terminal, Tuxport will download and install Alpine Linux and its tools (about 6 MB) from the Tuxport project on GitHub. Interrupted downloads can resume.\n\nThese packages contain executable code that F-Droid has not checked.</string>
+    <string name="alpine_consent_download">Download and install</string>
+    <string name="fdroid_download_warning">This Linux distribution contains executable code from third parties. F-Droid has not checked or signed the download.</string>
     <string name="start_failed_title">Cannot start</string>
     <string name="start_failed">Cannot start: %1$s</string>
     <string name="start_retry">Try again</string>
