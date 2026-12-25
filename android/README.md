@@ -25,6 +25,34 @@ The Gradle project for the Android shell (design doc §3 and the `android/*` map
   shell keeps its controlling terminal and job control). `Native` is the JNI interface to
   `libtuxport.so`, which is built from `hosts/android` with cargo-ndk.
 
+### F-Droid distribution
+
+The F-Droid build is separate from the GitHub APK. It uses `io.github.sajadxdp0.tuxport.fdroid`
+so a different signing key never requires uninstalling an existing Tuxport installation. Each
+installation has its own files. This build has no APK updater or package-install permission.
+
+Use the same Android, Rust and Zig toolchains as below. From the repository root:
+
+```sh
+scripts/fetch-ghostty
+cd android
+./gradlew -Pfdroid assembleFdroidRelease
+```
+
+The output is `app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk`.
+The repository signs it after review. Neither `scripts/fetch-rootfs` nor a signing key is
+needed to build this APK. For a disposable development install use `-Pfdroid installFdroidDebug`.
+
+On first launch the user can decline or approve downloading Alpine with its login tools.
+The other distributions are optional downloads in Settings. These Linux programs are
+outside F-Droid's review. The app checks the archive length and SHA-256 before import.
+
+To refresh the separate guest archive on Linux, run `scripts/package-alpine` with GNU tar
+and gzip. It uses `scripts/fetch-rootfs` to verify the inputs and stages the packages for
+the same offline login script. Publish the resulting archive with its corresponding GPL
+sources, then update the branch, URL, byte count and digest in `app/build.gradle.kts`.
+Never replace an archive referenced by a released app.
+
 ### Local files
 
 The terminal bar's **Import from Android** action uses Android's Storage Access

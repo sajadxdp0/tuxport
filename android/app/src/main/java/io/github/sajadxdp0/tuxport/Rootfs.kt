@@ -29,9 +29,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.write
 
 /**
- * Importing and configuring per-distro rootfs stores (the android/setup map): Alpine ships in the
- * APK; Settings can download pinned Debian or Termux archives only when needed. Existing installs
- * migrate their single store to the selected distro on first use.
+ * Importing and configuring per-distro rootfs stores (the android/setup map). Alpine ships in
+ * the APK except on F-Droid, where it uses the same verified download path as Debian and Termux.
+ * Existing installs migrate their single store to the selected distro on first use.
  */
 internal object Rootfs {
     private const val TAG = "Rootfs"
@@ -92,7 +92,9 @@ internal object Rootfs {
     ) {
         ALPINE(
             "Alpine Linux ${BuildConfig.ALPINE_BRANCH.removePrefix("v")}",
-            null,
+            if (BuildConfig.FDROID) {
+                Download(listOf(BuildConfig.ALPINE_URL), BuildConfig.ALPINE_SHA256, BuildConfig.ALPINE_SIZE)
+            } else null,
             listOf(
                 "https://dl-cdn.alpinelinux.org/alpine",
                 "https://mirrors.tuna.tsinghua.edu.cn/alpine",
@@ -164,6 +166,7 @@ internal object Rootfs {
 
     /** The distro selected for the next start or import. */
     private const val KEY_DISTRO = "distro"
+    private const val KEY_ALPINE_CONSENT = "alpine_consent"
     private const val LEGACY_STORE = "rootfs"
 
     /**
@@ -217,6 +220,16 @@ internal object Rootfs {
     private fun isReady(store: File) = File(store, "meta.db").exists()
 
     private fun prefs(context: Context) = context.getSharedPreferences("rootfs", Context.MODE_PRIVATE)
+
+    private fun hasAlpineConsent(context: Context) = prefs(context).getBoolean(KEY_ALPINE_CONSENT, false)
+
+    /** An existing store can start without authorizing a download. */
+    internal fun needsAlpineConsent(context: Context): Boolean =
+        BuildConfig.FDROID && !hasAlpineConsent(context) && !isReady(context, Distro.ALPINE)
+
+    internal fun grantAlpineConsent(context: Context) {
+        prefs(context).edit { putBoolean(KEY_ALPINE_CONSENT, true) }
+    }
 
     /**
      * The selected distro; when its store is missing, the one an import was last started for.
@@ -400,9 +413,12 @@ internal object Rootfs {
         write(store, "/etc/hostname", "localhost\n")
         if (distro == Distro.ALPINE) {
             write(store, "/etc/hosts", "127.0.0.1\tlocalhost\n::1\tlocalhost\n", overwrite = false)
-            useBash(context, store)
-            cachePackages(context, store, "procps")
-            cachePackages(context, store, "bubblewrap")
+            // The pinned F-Droid archive already contains all the offline login packages.
+            if (BuildConfig.FDROID || cachePackages(context, store, "bash")) useBash(store)
+            if (!BuildConfig.FDROID) {
+                cachePackages(context, store, "procps")
+                cachePackages(context, store, "bubblewrap")
+            }
         } else {
             // Debian's has no hosts, and resolv.conf points at 1.1.1.1. DNS must go through the
             // kernel layer's stub (the kernel/net map) for the system's Private DNS and VPNs to
@@ -495,17 +511,14 @@ internal object Rootfs {
     }
 
     /**
-     * Makes bash the login shell of a system imported from Alpine instead of busybox ash: puts the
-     * packages bundled with the app (bash and the libraries it needs that the minirootfs lacks) into
-     * `/var/cache/tuxport/bash/`, from which the login script installs them offline at the first
-     * login (using `/bin/sh` until they are installed), and has root's entry in `/etc/passwd` name
-     * `/bin/bash`. Accounts made later with busybox's `adduser` get bash too, as it gives them the
+     * Makes bash the login shell of a new Alpine system. The login script installs the packages
+     * from `/var/cache/tuxport/bash/` offline at the first login, using `/bin/sh` until installed.
+     * Accounts made later with busybox's `adduser` get bash too, as it gives them the
      * shell of the account running it (`$SHELL`, which the login script sets). Systems imported
      * before keep their shells.
      */
     @Throws(IOException::class)
-    private fun useBash(context: Context, store: String) {
-        if (!cachePackages(context, store, "bash")) return
+    private fun useBash(store: String) {
         val passwd = Native.readFile(store, "/etc/passwd") ?: return
         val lines = String(passwd).split('\n').map { line ->
             val fields = line.split(':')
@@ -749,11 +762,11 @@ netns = "host"
      * On Alpine, puts the doas package bundled with the app into the store
      * (`/var/cache/tuxport/doas.apk`): the login script installs it offline when a regular user
      * first becomes the login account (the android/setup map). Written before every kernel start,
-     * so it is replaced by the new one after an app upgrade.
+     * so it is replaced by the new one after an app upgrade. F-Droid keeps the archive's copy.
      */
     @Throws(IOException::class)
     fun ensureLoginTools(context: Context) {
-        if (installed(context) != Distro.ALPINE) return
+        if (BuildConfig.FDROID || installed(context) != Distro.ALPINE) return
         val data = context.assets.open("doas.apk").use { it.readBytes() }
         write(store(context).path, "/var/cache/tuxport/doas.apk", data)
     }
@@ -969,6 +982,10 @@ netns = "host"
         cancelled: () -> Boolean = { false },
     ) {
         val download = distro.download ?: return
+        // Both background imports and explicit resets reach here, even with a ready store.
+        if (BuildConfig.FDROID && distro == Distro.ALPINE && !hasAlpineConsent(context)) {
+            throw IOException("Alpine download requires user consent")
+        }
         val archive = archive(context, distro)
         if (archive.length() == download.size && sha256(archive) == download.sha256) return
         fetch(download, archive, cancelled, progress)

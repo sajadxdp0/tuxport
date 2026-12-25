@@ -1,0 +1,1 @@
+The F-Droid edition asks before downloading Alpine Linux and its login tools. App updates go through F-Droid instead of the built-in APK updater. This version also fixes local time and time zone handling in Termux sessions.

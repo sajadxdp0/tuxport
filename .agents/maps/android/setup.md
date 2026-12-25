@@ -5,22 +5,22 @@
 >
 > Verified: 2026-11-15 (full mapping: 4 research concerns; 12 claims checked by an independent verifier — 8 confirmed and 4 qualified below)
 >
-> Maintained: 2026-12-22 (targeted verification only since the full mapping; latest change: Termux timezone database refresh and local time)
+> Maintained: 2026-12-24 (targeted verification only since the full mapping; latest change: F-Droid Alpine consent, verified archive and staged login tools, distro confirmations and Settings update availability)
 
 ## Responsibilities
 
 `android/setup` provides the guest system and its account setup:
 
-- the distributions (Alpine from the APK, Debian and Termux downloaded when selected), verifying
-  their archives, importing each into a new store and writing first-boot configuration; Alpine
-  configures the bundled bash, and Termux configures its package account and runtime;
+- the distributions (Alpine bundled except on F-Droid, Debian and Termux downloaded when selected),
+  verifying downloads, importing each into its own store and writing first-boot configuration;
+  Alpine configures bash, and Termux configures its package account and runtime;
 - files refreshed before every kernel start (network interfaces, rootless podman's network, the
-  bundled doas package, the profile script and the files of ash's, bash's and zsh's prompt marks for the
+  APK's doas package when bundled, the profile script and the files of ash's, bash's and zsh's prompt marks for the
   terminal's shell integration), the osclock script run before boot and the boot log's failed services;
 - package mirrors: built-in lists, one speed probe after an import, writing the fastest into
   sources nobody has changed;
 - resolving the login account and the per-tab login script (`login.sh`), including the first-login
-  admin setup, installing the bundled bash, procps-ng and bubblewrap, and the NOPASSWD rules;
+  admin setup, installing the staged bash, procps-ng and bubblewrap, and the NOPASSWD rules;
 - the settings screen, which displays service state and forwards choices, plus shared privacy
   and notification authorization actions and navigation to system battery settings;
 - the store lock shared by the kernel start, store deletion and the Files provider.
@@ -42,12 +42,12 @@ session consuming their state and events (`android/vt`).
 - `Rootfs` — object: `Distro` (`ALPINE`, `DEBIAN`, `TERMUX`: label, download, mirrors and probe),
   `Download` (urls, sha256, size), `Cancelled`, private `Oversize` and `Account` (name, uid, gid,
   home from the distro's login file), plus the store lock.
-  - `ALPINE`: bundled branch, no download; Alpine mirrors are URLs ending in `/alpine`.
+  - `ALPINE`: bundled by default; a pinned tarball on F-Droid. Mirror URLs end in `/alpine`.
   - `DEBIAN`: pinned Debian 13 tarball; mirror hosts are probed over HTTPS.
   - `TERMUX`: pinned official ARM64 bootstrap ZIP; no mirror probe, packages come from the
     official Termux apt repository. The imported prefix is `/data/data/com.termux/files/usr`.
   - The first mirror of Alpine and Debian is official; probing falls back to it.
-- Preferences: file `rootfs`, owned here (`distro`); the `settings`
+- Preferences: private file `rootfs`, owned here (`distro`, `alpine_consent`); the `settings`
   file is android/service's `Settings` (`tier`, default 1 in all builds; `login`, `run_policy`, `idle_policy`,
   `file_access`, `fill_wide`, `cursor_style`, `cursor_blink`, `volume_keys_switch_tabs`, `show_tab_list`),
   which Settings shows through the service.
@@ -58,7 +58,7 @@ session consuming their state and events (`android/vt`).
   `ListPreference` choices (login account, screen-off running and cursor shape). Groups: System (distro, login account,
   reset), Android (conditional notification and battery usage actions, running policy, privacy mode, file access), Terminal (CJK characters filling two
   cells, the cursor's shape, whether it blinks, tab-list button visibility, the volume keys switching tabs), Debugging (execution
-  mode and diagnostic export, in all builds) and About (support, project, licenses, update check, version).
+  mode and diagnostic export, in all builds) and About (support, project, licenses, update check outside F-Droid, version).
 - `login.sh` — `sh -c <script> tuxport-login <login> <cwd> <timezone>`, run as root on each tab's console, or
   without a console with `--refresh-rules`.
 - `profile.sh` — copied verbatim, comments included, into the guest as
@@ -82,6 +82,7 @@ session consuming their state and events (`android/vt`).
 
 ## Public entry points
 
+- `Rootfs.needsAlpineConsent` and `grantAlpineConsent` for the terminal's first-run gate.
 - `Rootfs.prepare(distro)` (with an optional store), `download`, `fetch`, `isReady`, `installed`,
   `importing`, `store`, `reset`, `access`; JNI imports tar.gz archives or the Termux ZIP.
 - Before every start: `ensureNetworkConfig`, `ensureContainersConfig`, `ensureLoginTools`,
@@ -99,7 +100,7 @@ session consuming their state and events (`android/vt`).
 
 ### Archives
 
-- Alpine: `scripts/fetch-rootfs` downloads the bundled packages from the branch's `main`
+- Bundled Alpine: `scripts/fetch-rootfs` downloads the bundled packages from the branch's `main`
   repository (doas, and bash with readline, libncursesw and ncurses-terminfo-base, each checked by
   its pinned sha256 only; also procps-ng, libproc2, libintl, utmps-libs and skalibs-libs, sharing
   the ncurses dependencies; also bubblewrap and libcap2; apk checks signatures at install) and, unless a copy with the
@@ -109,10 +110,14 @@ session consuming their state and events (`android/vt`).
   (`BuildConfig.ALPINE_BRANCH` is taken from the name, `edge` without one) as `rootfs.tgz`,
   `doas.apk`, `{bash,procps,bubblewrap}/<file name>` without checking them again, and fails without them; `prepare`
   copies the tarball asset to the cache.
-- Debian (`download`): a cached `cacheDir/<distro>.tar.gz` with the pinned length and sha256 is
-  reused; else `fetch` tries the sources in order (probed by speed when there are several; Debian
-  has one), checking for cancellation before each, moving to the next on any error but a cancel,
-  and throwing the last error.
+- F-Droid: Alpine and the offline login packages arrive in one tarball. `BuildConfig` supplies its
+  URL, SHA-256 and byte length. The first-run prompt is needed only without saved consent and
+  without a ready Alpine store. `download` independently requires saved Alpine consent even for
+  a reset or background import, before checking the cache or making a request.
+- `download` (F-Droid Alpine, Debian and Termux): a cached `cacheDir/<distro>.tar.gz` (`.zip` for
+  Termux) with the pinned length and sha256 is reused; else `fetch` tries sources in order (probed
+  by speed when there are several), checking for cancellation before each, moving to the next on
+  any error but a cancel, and throwing the last error.
 - One source: 30 s timeouts; written to `.part` while hashing (64 KiB reads, cancellation checked
   before each, progress every 0.5%); an attempt that failed after getting data is resumed with
   `Range` up to 5 times, and one that got none ends the source. A resume answered 206 continues,
@@ -128,19 +133,20 @@ session consuming their state and events (`android/vt`).
 
 ### Import
 
-- `prepare` (does nothing for a ready store, one whose `meta.db` exists):
-  1. for the app's store, commit the distro it imports (`distro`), the only record;
+- `prepare`:
+  1. unless given a test store, migrate any legacy single store to the previously selected distro
+     and commit the new selection (`distro`); return without downloading or importing if the
+     destination `rootfs-<distro>` already has `meta.db`;
   2. delete `<store>.tmp`;
-  3. get the archive into the cache: Alpine's asset is copied; Debian and Termux downloads are
-     length- and SHA-256-verified;
+  3. get the archive into the cache: copy the bundled Alpine asset or use `download` above;
   4. import into `<store>.tmp` (`Native.importRootfs` or `Native.importTermuxBootstrap`) and
      configure it;
   5. sync the store (`syncfs`), rename it to the real store, fsync `files/` (a failure only
      logged) and only then delete the cached archive.
-- `installed` is the recorded distro of a ready store (Alpine when there is no record); while
-  there is no store, `importing` names the distro an import was last started for (Alpine when
-  there is none), which the service imports at the next launch. `reset` deletes `rootfs.tmp` and
-  the store under the write lock and leaves the preferences and the cache alone.
+- `importing` names the selected distro (Alpine by default), `installed` that distro only when
+  its store is ready. Switching keeps all stores. An explicit reset deletes the target store and
+  temporary sibling under the write lock, plus legacy store paths for the selected distro;
+  preferences, other distro stores and cached archives survive.
 - `configure` writes, with mode 0644 for new files (an overwritten file keeps its mode, and an
   existing entry that is not a regular file fails the import):
   - always: package sources from the first mirror (apk `main` and `community`; Debian deb822 over
@@ -152,13 +158,12 @@ session consuming their state and events (`android/vt`).
     coloured prompt with prompt marks, below; other shells keep the distro's prompt);
   - Alpine: `hosts` only when absent (the minirootfs ships one, so nothing is written), and no
     `resolv.conf` (the kernel writes one pointing at the DNS stub at every start when it is
-    missing); bash as the login shell (`useBash`): the bundled packages from the assets' `bash/`
-    into `/var/cache/tuxport/bash/`, and, when there were any, root's `/etc/passwd` shell changed
-    from `/bin/sh` to `/bin/bash` (any other shell is kept). Systems imported before keep busybox
-    ash; accounts busybox's `adduser` makes later take the shell of `$SHELL` or of the account
-    running it, so from a root tab they get bash too; procps-ng and its six dependencies are
-    staged in `/var/cache/tuxport/procps/` by `cachePackages`, also used for bash and bubblewrap
-    with libcap2 (`/var/cache/tuxport/bubblewrap/`). Existing stores receive neither new bundle;
+    missing); `cachePackages` stages bash, procps-ng and bubblewrap with their dependencies from
+    assets in `/var/cache/tuxport/{bash,procps,bubblewrap}/`. F-Droid skips these asset reads:
+    its archive already contains those directories and `doas.apk`. With bash staged, `useBash`
+    changes root's `/etc/passwd` shell from `/bin/sh` to `/bin/bash` (any other shell is kept).
+    Busybox's `adduser` takes the shell of `$SHELL` or of the account running it, so from a root
+    tab new users get bash too. Existing stores keep their shells and packages;
   - Debian: `hosts` and `resolv.conf` (the DNS stub) always.
 
 
@@ -199,8 +204,9 @@ session consuming their state and events (`android/vt`).
   this order, before the kernel starts under the write lock: a loopback-only `/etc/network/interfaces` when absent;
   `/etc/containers/containers.rootless.conf.d/tuxport.conf` setting `netns = "host"` when absent
   (rootless podman's pasta and slirp4netns need a TUN device Tuxport lacks; only rootless podman
-  reads that directory, and a user's own `containers.conf` overrides it); on Alpine the bundled
-  `doas.apk` into `/var/cache/tuxport/`, rewritten at every start; a profile left exactly as an
+  reads that directory, and a user's own `containers.conf` overrides it); on bundled Alpine
+  `doas.apk` into `/var/cache/tuxport/` at each start (F-Droid leaves the staged copy alone);
+  a profile left exactly as an
   earlier version wrote it (with `cd "$HOME"`, without prompt marks, or with marks that do not
   declare `cl=line`, or with ash's, bash's or zsh's marks in itself) replaced by the current one, with
   the mark files written before it (`/etc/bash/tuxport.sh` on Alpine stores, bash installed or
@@ -388,7 +394,7 @@ session consuming their state and events (`android/vt`).
   Failures restore the row and show a localized message. A provider failure may leave an empty or
   incomplete destination; cancelling authentication occurs before the picker creates any document.
 - Privacy mode is an authenticated exception to service-owned changes: its nonpersistent switch asks before enabling, then calls the shared `Privacy` gate; disabling also authenticates. No setting changes on cancellation or failed/unavailable authentication. File access stays disabled while privacy is on, with a localized explanation; turning privacy off leaves file access off. Material dialogs use `showPrivate`, and restored choice dialogs use `Privacy.protect`.
-- The About group ends with Check for updates before Version. `Updater.latest` reads the project's
+- Outside F-Droid the About group has Check for updates before Version. `Updater.latest` reads the project's
   newest release from GitHub's API on the `tuxport-update` thread (the user's tap is the only
   trigger) and takes its `tuxport-<version>-arm64-release.apk` asset with the API's size and
   sha256 digest; a release without either is a failed check, and `Updater.newer` compares dotted
@@ -402,7 +408,8 @@ session consuming their state and events (`android/vt`).
   page's recreations: reentering Settings offers to stop the same one and never starts a second
   beside it, and a stopped fragment only drops the summary updates and the dialogs; the download
   itself still lands in Downloads, announced by a toast with the application context.
-- Binding: the fragment's `onStart` starts and binds the service, `onStop` unbinds; once bound it listens,
+- Binding: if Alpine consent is needed, a restored Settings page finishes without starting or
+  binding the service. Otherwise `onStart` starts and binds it, `onStop` unbinds; once bound it listens,
   renders, shows a pending notice and loads the regular accounts on a background thread, again
   when the kernel is ready; account loads use the application context and a generation to discard
   results after stopping or a newer load. `onSettingsChanged` renders; `onProgress`, `onRestarting` and
@@ -410,7 +417,9 @@ session consuming their state and events (`android/vt`).
   shows the progress.
 - Service-owned rows read the service's state and call it:
   - distro: usable during a switch (it then cancels the download, after a confirmation) or when a
-    switch is possible, a start failure included; choosing another distro or Reset asks first;
+    switch is possible, a start failure included; choosing another distro or Reset asks first.
+    F-Droid warns about executable code not checked by F-Droid for new imports and resets, not
+    switches to saved stores. Confirming an Alpine download also records consent;
   - login account: whenever a store is installed and no switch runs, with a toast naming the
     account new tabs log in as;
   - reset: whenever a switch is possible;
@@ -432,8 +441,8 @@ session consuming their state and events (`android/vt`).
   Tabs can handle the same VIEW intent; no handler produces the shared `link_no_app` toast.
   The licenses summary names GNU AGPL 3.0 or later; the full copyright, warranty disclaimer and
   license text remain in the Tuxport notice on the license page.
-- About's final Version action shows `BuildConfig.VERSION_NAME` alone (`0.0.1`); the internal
-  version code stays out of the UI. It opens the project's GitHub Releases page
+- About's final Version row shows `BuildConfig.VERSION_NAME` alone. On F-Droid it is read-only;
+  there is no update row, GitHub update check or APK download. Otherwise it opens GitHub Releases
   (`https://github.com/sajadxdp0/tuxport/releases`) with a VIEW intent; no URL handler shows
   `link_no_app`. Tuxport is not published on Google Play.
 - Service-dependent preferences are disabled before binding, on disconnect and on stopping;
@@ -462,14 +471,15 @@ session consuming their state and events (`android/vt`).
 
 - `TerminalService` (start, import, switch, reset, the mirror probe, per-start files, boot, the poll's
   `dirsChanged`, login accounts), `Documents` (`loginAccount`, `installed`, `isReady`, `access`),
-  `ConsolePty` (runs `login.sh`), `MainActivity` (opens Settings), the instrumentation tests
+  `ConsolePty` (runs `login.sh`), `MainActivity` (Alpine consent, opens Settings), the instrumentation tests
   (`fetch`, `prepare` into another store, `useMirror`, `updateProfile`, `PREFER_OSCLOCK`).
 
 ### Outbound
 
 - `Native.importRootfs`, `syncRootfs`, `writeFile` (creates parent directories, does not follow
   symlinks), `readFile` (null when missing), `spawn` and `waitFor`; `HttpURLConnection` (system
-  proxy); `BuildConfig` (Alpine branch, app version and application ID); the assets; `TerminalService` and its
+  proxy); `BuildConfig` (distribution channel, Alpine branch and download pins, app version and application ID);
+  the assets; `TerminalService` and its
   `Listener` (Settings); `LicensesActivity` (android/licenses); android/privacy's mode changes,
   export authorization and dialog protection; Material Components and AndroidX (Settings),
   including AndroidX Browser for the support and project links; android/terminal's NotificationPermission
@@ -490,13 +500,13 @@ session consuming their state and events (`android/vt`).
   cleanup (the store's leftovers under `/dev/shm` and `/run`, hidden by the tmpfs mounts, and
   orphaned objects reclaimed later), with no corruption.
 - A store becomes ready only when the synced import is renamed into place, so a half-imported
-  `rootfs.tmp` never counts and is deleted by the next `prepare` or `reset`.
+  `rootfs-<distro>.tmp` never counts and is deleted by the next `prepare` or `reset` for that distro.
 - An import interrupted by a kill (a first run, a distro switch, a reset) is redone with the same
   distro on the next launch, from the verified tarball still in the cache or by downloading it
   again with the usual progress; if that fails, the service falls back to Alpine with its notice.
 - The distro record is committed before the import starts, so an existing store always has it;
   only the app's own store writes it, but an import into another store (only the
-  instrumentation tests make one) still overwrites (Alpine) and deletes the shared cached tarball.
+  instrumentation tests make one) still uses and deletes the shared cached archive.
 - `writeFile` while the kernel runs is seen at once (the store's commit counter invalidates kernel
   caches).
 - `updateProfile` and `updateMotd` run before every kernel start and replace their files whenever

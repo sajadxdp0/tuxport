@@ -64,6 +64,8 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
         updatePermissionPrompts()
     }
 
+    private var alpineConsent: AlertDialog? = null
+    private var bindingRequested = false
     private var service: TerminalService? = null
     private var current: VtSession? = null
 
@@ -171,9 +173,31 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
         super.onStart()
         // Settings may have changed while this activity was stopped
         onSettingsChanged()
+        if (Rootfs.needsAlpineConsent(this)) askAlpineConsent() else startTerminal()
+    }
+
+    private fun askAlpineConsent() {
+        if (Privacy.locked(this) || isFinishing || alpineConsent != null) return
+        alpineConsent = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.alpine_consent_title)
+            .setMessage(R.string.alpine_consent_message)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .setPositiveButton(R.string.alpine_consent_download) { dialog, _ ->
+                if (dialog !== alpineConsent) return@setPositiveButton
+                alpineConsent = null
+                if (isFinishing || Privacy.locked(this)) return@setPositiveButton
+                Rootfs.grantAlpineConsent(this)
+                startTerminal()
+            }
+            .showPrivate()
+    }
+
+    private fun startTerminal() {
         val intent = Intent(this, TerminalService::class.java)
         startForegroundService(intent)
         bindService(intent, connection, BIND_AUTO_CREATE)
+        bindingRequested = true
     }
 
     override fun onResume() {
@@ -191,9 +215,14 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     }
 
     override fun onStop() {
-        service?.removeListener(this)
-        unbindService(connection)
-        service = null
+        alpineConsent?.dismiss()
+        alpineConsent = null
+        if (bindingRequested) {
+            service?.removeListener(this)
+            unbindService(connection)
+            bindingRequested = false
+            service = null
+        }
         super.onStop()
     }
 
@@ -209,6 +238,7 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
 
     /** Called by the shared gate only when this resumed page can be used. */
     override fun onPrivacyUnlocked() {
+        if (!bindingRequested && Rootfs.needsAlpineConsent(this)) askAlpineConsent()
         updateImport()
         onNotice()
     }
@@ -348,7 +378,7 @@ class MainActivity : FragmentActivity(), TerminalService.Listener, Privacy.Liste
     }
 
     private fun retryStart() {
-        if (Privacy.locked(this)) return
+        if (!bindingRequested || Privacy.locked(this)) return
         layout.showStatus(getString(R.string.starting))
         val s = service
         if (s != null) s.retryStart() else {

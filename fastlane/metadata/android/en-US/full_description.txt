@@ -1,0 +1,7 @@
+Run ARM64 Linux programs on your phone or tablet without rooting it. Tuxport provides a local terminal with tabs, scrollback search, extra keys and a confirmation before pasting multiple lines.
+
+Install tools with apk in Alpine, apt in Debian or pkg in Termux. Each environment keeps its own files and installed packages when you switch. Import files or folders with the system picker, lock the terminal with biometrics and keep commands running with the screen off.
+
+Requires an ARM64 device running Android 11 or newer. The first session requires an internet connection and your approval to download Alpine Linux and its command-line tools (about 6 MB) from the project's GitHub release. Debian and Termux are optional downloads in Settings. Tuxport verifies each environment archive against a pinned SHA-256 digest. These environments and the packages you install are not reviewed by F-Droid.
+
+This edition installs separately from the GitHub APK. It does not share files with that installation or replace it. App updates are handled by F-Droid.
